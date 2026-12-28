@@ -153,3 +153,20 @@ export const GymDeletion=model('GymDeletion',{
   stage:{type:Number,default:0},sequence:{type:Number,default:0},expiresAt:nullableDate,
 },'gymDeletions',[[{ownerId:1,gymId:1},{unique:true}],[{ownerId:1,status:1,_id:1},{}],[{status:1,_id:1},{}],[{expiresAt:1},{expireAfterSeconds:0}]])
 models.push(GymDeletion)
+
+export const NutritionEntry=model('NutritionEntry',{
+  ownerId:id,logDate:{type:String,required:true},zone:{type:String,required:true},
+  foodName:{type:String,required:true,maxlength:150},
+  calories:{type:Number,required:true,min:0,max:10000},proteinGrams:{type:Number,required:true,min:0,max:1000},
+  notes:{type:String,default:'',maxlength:500},version,
+},'nutritionEntries',[[{ownerId:1,logDate:1,createdAt:1,_id:1},{}]])
+export const NutritionDay=model('NutritionDay',{
+  ownerId:id,logDate:{type:String,required:true},complete:{type:Boolean,default:false},
+  dayRevision:{type:Number,default:0,min:0},
+},'nutritionDays',[[{ownerId:1,logDate:1},{unique:true}]])
+export const NutritionTemplate=model('NutritionTemplate',{
+  ownerId:id,name:{type:String,required:true,maxlength:150},
+  calories:{type:Number,required:true,min:0,max:10000},proteinGrams:{type:Number,required:true,min:0,max:1000},
+  notes:{type:String,default:'',maxlength:500},version,
+},'nutritionTemplates',[[{ownerId:1,_id:1},{}]])
+models.push(NutritionEntry,NutritionDay,NutritionTemplate)

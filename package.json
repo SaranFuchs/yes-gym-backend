@@ -1,6 +1,6 @@
 {
   "name": "yes-gym-backend",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "private": true,
   "scripts": {
     "dev": "next dev --hostname localhost",
@@ -19,7 +19,8 @@
     "gyms:resume-deletions": "node scripts/resume-gym-deletions.js",
     "seed:sample-user": "node scripts/sample-user.js create",
     "seed:sample-user:reset": "node scripts/sample-user.js reset",
-    "seed:sample-user:remove": "node scripts/sample-user.js remove"
+    "seed:sample-user:remove": "node scripts/sample-user.js remove",
+    "test:dev": "node scripts/dev-test.js"
   },
   "dependencies": {
     "@next/env": "16.3.5",

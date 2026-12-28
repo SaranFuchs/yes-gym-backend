@@ -1,5 +1,5 @@
 import bcrypt from 'bcrypt'
-import { User,Session,AccountToken,PendingRegistration,Invitation,DeletionLedger,FitnessProfile,Bodyweight,TargetEvent,Exercise,Gym,WorkoutPlan,WorkoutPlanRevision,WorkoutCycle,WorkoutDraft,WorkoutSession,GymDeletion,IdempotencyKey } from '../models/index.js'
+import { User,Session,AccountToken,PendingRegistration,Invitation,DeletionLedger,FitnessProfile,Bodyweight,TargetEvent,NutritionEntry,NutritionDay,NutritionTemplate,Exercise,Gym,WorkoutPlan,WorkoutPlanRevision,WorkoutCycle,WorkoutDraft,WorkoutSession,GymDeletion,IdempotencyKey } from '../models/index.js'
 import { transaction } from '../lib/db.js'
 import { createToken,tokenHash } from '../lib/tokens.js'
 import { ApiError,unauthorized,forbidden } from '../lib/errors.js'
@@ -77,7 +77,7 @@ export async function deleteAccount(auth,input) {
     await AccountToken.deleteMany({ownerId:user._id},{session})
     await PendingRegistration.deleteMany({emailNormalized:user.emailNormalized},{session})
     await Invitation.updateMany({consumedUserId:user._id},{$set:{consumedUserId:null}},{session})
-    for(const Model of [FitnessProfile,Bodyweight,TargetEvent,Exercise,WorkoutDraft,WorkoutSession,WorkoutPlanRevision,WorkoutCycle,WorkoutPlan,Gym,GymDeletion,IdempotencyKey])await Model.deleteMany({ownerId:user._id},{session})
+    for(const Model of [FitnessProfile,Bodyweight,TargetEvent,NutritionEntry,NutritionDay,NutritionTemplate,Exercise,WorkoutDraft,WorkoutSession,WorkoutPlanRevision,WorkoutCycle,WorkoutPlan,Gym,GymDeletion,IdempotencyKey])await Model.deleteMany({ownerId:user._id},{session})
     await User.deleteOne({_id:user._id,status:'deleting'},{session})
   })
   return {deleted:true}
@@ -89,8 +89,8 @@ export async function deleteTrackingHistory(auth,input){
   await transaction(async session=>{
     const updated=await User.updateOne({_id:user._id,status:'active',credentialVersion:user.credentialVersion},{$set:{suitability:'declined',suitabilityConfirmedAt:new Date()},$inc:{version:1,securitySequence:1}},{session})
     if(updated.modifiedCount!==1)throw unauthorized()
-    // Extend with food records/templates/day flags when those collections are added.
-    for(const Model of [FitnessProfile,Bodyweight,TargetEvent])await Model.deleteMany({ownerId:user._id},{session})
+    for(const Model of [FitnessProfile,Bodyweight,TargetEvent,NutritionEntry,NutritionDay,NutritionTemplate])await Model.deleteMany({ownerId:user._id},{session})
+    await IdempotencyKey.deleteMany({ownerId:user._id,path:{$regex:/^\/me\/(?:nutrition(?:\/|$)|bodyweight(?:\/|$))/}},{session})
   })
   return {deleted:true}
 }

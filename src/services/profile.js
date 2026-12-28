@@ -32,9 +32,11 @@ function publicProfile(s){
     suitability:s.user.suitability,capabilities:capabilitiesFor(s.user),onboarding:onboardingFor(s.user),age:s.user.age,version:s.profile?.version??0,summary:s.summary}
 }
 async function append(user,kind,value,source,session,snapshot=null) {
+  const effectiveDate=localDate(user.timeZone)
   const previous=await TargetEvent.findOne({ownerId:user._id,kind}).sort({revision:-1}).session(session).lean()
-  if(previous&&previous.value===value)return
-  await TargetEvent.create([{ownerId:user._id,kind,value,source,effectiveDate:localDate(user.timeZone),acceptedAt:new Date(),revision:(previous?.revision??0)+1,calculationSnapshot:snapshot}],{session})
+  const active=await TargetEvent.findOne({ownerId:user._id,kind,effectiveDate:{$lte:effectiveDate}}).sort({effectiveDate:-1,acceptedAt:-1,revision:-1}).session(session).lean()
+  if(active&&active.value===value)return
+  await TargetEvent.create([{ownerId:user._id,kind,value,source,effectiveDate,acceptedAt:new Date(),revision:(previous?.revision??0)+1,calculationSnapshot:snapshot}],{session})
 }
 async function disableUnsafe(s,session,cutConfirmed=false) {
   if(!s.summary)return
@@ -79,6 +81,25 @@ export async function saveProfile(auth,config,input,version,existingSession=null
     s=await state(owner,session,config)
     return publicProfile(s)
   },existingSession)
+}
+export async function targetsAsOf(user,date,session=null) {
+  if(!tracking(user))throw forbidden()
+  const today=localDate(user.timeZone)
+  if(!validDate(date)||date>today)throw invalid('Invalid date.')
+  const events=await latestEvents(user._id,session,date)
+  return {maintenance:events.maintenance?.value??null,calories:events.calories?.value??null,proteinGrams:events.protein?.value??null,goal:events.goal?.value??null,effectiveDates:Object.fromEntries(kinds.map(k=>[k,events[k]?.effectiveDate??null]))}
+}
+export async function weightChangeReview(user,config,session,previousWeightKg,{showPreview=true,includeExistingPreview=false}={}) {
+  const before=await state(user,session,config)
+  const changed=(before.weight?.weightKg??null)!==previousWeightKg
+  if(changed)await disableUnsafe(before,session)
+  const after=changed?await state(user,session,config):before
+  const profile=publicProfile(after)
+  return {latest:profile.latestWeight,
+    maintenancePreview:(changed||includeExistingPreview)&&showPreview&&after.summary.maintenancePreview?.changed?after.summary.maintenancePreview:null,
+    maintenanceStale:after.summary.maintenance!==null&&(!after.estimate||after.summary.maintenance!==after.estimate.maintenance),
+    disabledTargets:changed&&((before.summary.calories!==null&&after.summary.calories===null)||(before.summary.proteinGrams!==null&&after.summary.proteinGrams===null)),
+  }
 }
 export async function getTargets(auth,config,date) {
   if(!tracking(auth.user))throw forbidden()

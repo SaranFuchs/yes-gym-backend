@@ -4,7 +4,7 @@ import bcrypt from 'bcrypt'
 import {randomBytes,randomUUID} from 'node:crypto'
 import {readConfig} from '../../src/lib/config.js'
 import {connectDatabase} from '../../src/lib/db.js'
-import {User,Session,FitnessProfile,Bodyweight,TargetEvent,Exercise,Gym,WorkoutPlan,WorkoutPlanRevision,WorkoutCycle,WorkoutDraft,WorkoutSession,IdempotencyKey,DeletionLedger,GymDeletion} from '../../src/models/index.js'
+import {User,Session,FitnessProfile,Bodyweight,TargetEvent,NutritionEntry,NutritionDay,NutritionTemplate,Exercise,Gym,WorkoutPlan,WorkoutPlanRevision,WorkoutCycle,WorkoutDraft,WorkoutSession,IdempotencyKey,DeletionLedger,GymDeletion} from '../../src/models/index.js'
 import {login} from '../../src/services/accounts.js'
 import {authenticate,cookieName} from '../../src/lib/session.js'
 import {getProfile} from '../../src/services/profile.js'
@@ -13,11 +13,12 @@ import {startDraft,getDraft,saveDraft,completeDraft,editWorkout,listWorkouts} fr
 import {createSample,inspectSample,resetSample,removeSample} from '../../scripts/sample/service.js'
 import {SampleFixture} from '../../scripts/sample/model.js'
 import {expectedFixedDays} from '../helpers/sample-spec.js'
+import {addNutritionEntry,addNutritionTemplate,getNutritionDay} from '../../src/services/nutrition.js'
 import {localDate} from '../../src/lib/time.js'
 const suffix=randomBytes(12).toString('hex'),emailAddress='sample-it-'+suffix+'@example.test',otherEmail='unrelated-'+suffix+'@example.test'
 const seeds={gym2:123,gym3:456},password=()=>randomBytes(32).toString('base64url')
 let config,options,otherId,ownerId,credentials,originalDefinition
-const models=[Session,FitnessProfile,Bodyweight,TargetEvent,Exercise,WorkoutPlanRevision,WorkoutCycle,WorkoutPlan,Gym,WorkoutDraft,WorkoutSession,IdempotencyKey,GymDeletion,DeletionLedger]
+const models=[Session,FitnessProfile,Bodyweight,TargetEvent,NutritionEntry,NutritionDay,NutritionTemplate,Exercise,WorkoutPlanRevision,WorkoutCycle,WorkoutPlan,Gym,WorkoutDraft,WorkoutSession,IdempotencyKey,GymDeletion,DeletionLedger]
 const authFor=async(token)=>authenticate(new Request(config.APP_ORIGIN,{headers:{cookie:cookieName(config)+'='+token}}),config)
 const identity=async()=>inspectSample(config,options)
 const viewPlan=plan=>({name:plan.gymName,days:plan.days.map(day=>({name:day.name,exercises:day.exercises.map(row=>({
@@ -88,6 +89,9 @@ it('SU-01–09,11–13: concurrent creation, normal login, exact fixed data, det
   expect(await Bodyweight.countDocuments({ownerId})).toBe(1)
   expect(await WorkoutSession.countDocuments({ownerId})).toBe(0)
   expect(await WorkoutDraft.countDocuments({ownerId})).toBe(0)
+  expect(await NutritionEntry.countDocuments({ownerId})).toBe(0)
+  expect(await NutritionTemplate.countDocuments({ownerId})).toBe(0)
+  expect((await getNutritionDay(auth,localDate('Asia/Bangkok'))).totals).toBeNull()
   const fixture=await SampleFixture.findOne({ownerId}).lean()
   originalDefinition=fixture.definition
   expect(plans.map(viewPlan)).toEqual(originalDefinition.gyms)
@@ -120,6 +124,8 @@ it('SU-10,12–15: draft isolation, preserves changes on create, reset original 
   expect((await createSample(config,options,{rawPassword:password(),seeds:{gym2:99,gym3:88}})).status).toBe('existing')
   expect((await getPlan(auth,gyms[1].id)).days[0].exercises[0].targetLoadKg).toBe(37)
   expect(await Gym.countDocuments({ownerId,status:'active'})).toBe(2)
+  await addNutritionEntry(auth,{logDate:today,foodName:'Synthetic sample log',calories:100,proteinGrams:1,notes:''},randomUUID())
+  await addNutritionTemplate(auth,{name:'Synthetic sample template',calories:100,proteinGrams:1,notes:''},randomUUID())
   const expected=await identity(),replacement=password()
   await expect(resetSample(config,options,{expected,rawPassword:replacement,confirmation:'CANCEL'})).rejects.toThrow()
   expect(await WorkoutSession.countDocuments({ownerId})).toBe(1)
@@ -136,6 +142,9 @@ it('SU-10,12–15: draft isolation, preserves changes on create, reset original 
   expect(await Bodyweight.countDocuments({ownerId})).toBe(1)
   expect(await WorkoutDraft.countDocuments({ownerId})).toBe(0)
   expect(await WorkoutSession.countDocuments({ownerId})).toBe(0)
+  expect(await NutritionEntry.countDocuments({ownerId})).toBe(0)
+  expect(await NutritionDay.countDocuments({ownerId})).toBe(0)
+  expect(await NutritionTemplate.countDocuments({ownerId})).toBe(0)
   expect(await Exercise.countDocuments({ownerId})).toBe(28)
   const collision={...options,emailAddress:otherEmail}
   await expect(createSample(config,collision,{rawPassword:password(),seeds})).rejects.toThrow(/unrelated/)

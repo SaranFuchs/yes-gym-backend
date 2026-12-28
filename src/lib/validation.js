@@ -57,3 +57,21 @@ export const draftEditInput=z.strictObject({draftId:objectId,completionDate:logD
 export const draftDiscardInput=z.strictObject({draftId:objectId})
 export const draftCompleteInput=z.strictObject({draftId:objectId,expectedDraftVersion:z.number().int().positive(),confirm:z.literal(true),allowHistoricalSnapshot:z.boolean().optional()})
 export const sessionEditInput=z.strictObject({completionDate:logDate,exercises:resultList,notes:z.string().max(500).default(''),confirm:z.literal(true)})
+
+const foodName=z.string().trim().min(1).max(150)
+const foodValues={calories:z.number().int().min(0).max(10000),proteinGrams:decimal(0,1000,1),notes:z.string().max(500).default('')}
+const foodPatch={calories:foodValues.calories.optional(),proteinGrams:foodValues.proteinGrams.optional(),notes:z.string().max(500).optional()}
+export const nutritionEntryInput=z.strictObject({logDate,foodName,...foodValues})
+export const nutritionEntryEditInput=z.strictObject({logDate:logDate.optional(),foodName:foodName.optional(),...foodPatch}).refine(v=>Object.keys(v).length>0)
+export const nutritionCopyInput=z.strictObject({targetDate:logDate})
+export const nutritionCompleteInput=z.strictObject({complete:z.boolean(),dayRevision:z.number().int().nonnegative()})
+export const nutritionTemplateInput=z.union([z.strictObject({name:foodName,...foodValues}),z.strictObject({fromEntryId:objectId})])
+export const nutritionTemplateEditInput=z.strictObject({name:foodName.optional(),...foodPatch}).refine(v=>Object.keys(v).length>0)
+export const nutritionTemplateLogInput=z.strictObject({date:logDate,foodName:foodName.optional(),...foodPatch})
+const weightMeasurement=decimal(30,350,3)
+export const weightInput=z.strictObject({logDate,weightKg:weightMeasurement,note:z.string().max(500).default('')})
+export const weightEditInput=z.strictObject({logDate:logDate.optional(),weightKg:weightMeasurement.optional(),note:z.string().max(500).optional()}).refine(v=>Object.keys(v).length>0)
+export const weightReplaceInput=z.strictObject({
+  existingId:objectId,expectedVersion:z.number().int().positive(),weightKg:weightMeasurement,note:z.string().max(500).default(''),
+  confirmation:z.literal(true),sourceId:objectId.optional(),sourceVersion:z.number().int().positive().optional(),
+}).refine(v=>(v.sourceId===undefined)===(v.sourceVersion===undefined))

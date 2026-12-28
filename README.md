@@ -2,7 +2,7 @@
 
 Private, self-managed gym/workout tracker. This repository is the Next.js Node API side of the paired Yes Gym project.
 
-**Implementation milestone 0.3.1 — not a production release.** The owner reported seven passing real MongoDB integration tests at 0.3.0. This checkpoint adds the isolated, test-only sample user create/reset/remove workflow, exact Gym 1, and reproducible independent Gym 2 and Gym 3 plans. The three new sample integration tests require an owner-terminal run. Production remains deliberately blocked.
+**Implementation milestone 0.4.0 — not a production release.** The owner reported all ten 0.3.1 MongoDB integration tests passed, both repositories were pushed, and the test-only sample account was created and its normal login verified. This checkpoint adds nutrition entry/template/copy/completion routes, dated bodyweight measurement and confirmed replacement routes, and their frontend pages. Three new integration tests require a marked test database run; progress charts and export remain later phases. Production remains deliberately blocked.
 
 The normative requirements package is copied unmodified at [docs/spec-v1.1/README.md](docs/spec-v1.1/README.md). See [RELEASE_REPORT.md](RELEASE_REPORT.md) for test evidence and unresolved gates.
 
@@ -41,7 +41,7 @@ First start Docker Desktop and run the disposable test setup above. After updati
 npm run test:db:init && YESGYM_RUN_INTEGRATION=true npm run test:integration
 ```
 
-The integration suite uses disposable, randomly named accounts, not the owner's sample. The expected checkpoint total is 10 tests. When the tests pass, create the owner sample account from the backend folder:
+The integration suite uses disposable, randomly named accounts, not the owner's sample. The expected checkpoint total is 13 tests. When the tests pass, create the owner sample account from the backend folder:
 
 ```bash
 SAMPLE_USER_EMAIL=sample-user@example.test SAMPLE_TEST_MONGODB_HOST=localhost:27018 \
@@ -53,7 +53,7 @@ This uses the test replica set and test database marker. The fixed Gym 1 has 29 
 Start the backend using the test configuration (not a development/production database):
 
 ```bash
-node --env-file=.env.integration.local node_modules/next/dist/bin/next dev --hostname localhost
+npm run test:dev
 ```
 
 In another terminal, from the sibling frontend folder, run `npm run dev`. Open [http://localhost:5173/login](http://localhost:5173/login), sign in normally with your private sample password and use the Workout tab to select any of the three gyms. If you already changed the sample email through settings, the create command reports the current login.
@@ -90,4 +90,4 @@ The implemented endpoint inventory is in [docs/implemented-api.json](docs/implem
 
 ## Deployment
 
-Do not deploy this milestone to a real production database or make real invitations. See the complete v1.1 deployment guide for owner decisions. Production, backup/restore, device tests, SMTP verification, owner sample account handover/visual acceptance, sample real-DB integration, progress graphs, nutrition/bodyweight logging, and remaining test cases are outstanding.
+Do not deploy this milestone to a real production database or make real invitations. See the complete v1.1 deployment guide for owner decisions. Production, backup/restore, device tests, SMTP verification, owner sample account handover/visual acceptance, real-DB tracking integration, progress graphs, and remaining test cases are outstanding.
