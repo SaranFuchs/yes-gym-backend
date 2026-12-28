@@ -1,4 +1,5 @@
 import mongoose from 'mongoose'
+import {BackupError} from './diagnostics.js'
 const {ObjectId}=mongoose.Types
 export const durableCollections=['users','fitnessProfiles','bodyweights','targetEvents','exercises','gyms','workoutPlans','workoutPlanRevisions','workoutCycles','workoutDrafts','workoutSessions','gymDeletions','nutritionEntries','nutritionDays','nutritionTemplates']
 const ownerCollections=durableCollections.filter(name=>name!=='users')
@@ -6,22 +7,22 @@ const gymCollections=['workoutPlans','workoutPlanRevisions','workoutCycles','wor
 const trackingCollections=['fitnessProfiles','bodyweights','targetEvents','nutritionEntries','nutritionDays','nutritionTemplates']
 const transient=['sessions','invitations','pendingRegistrations','accountTokens','rateLimits','idempotencyKeys','sampleUserFixtures']
 const id=value=>{
-  if(!/^[0-9a-f]{24}$/i.test(String(value)))throw new Error('Invalid deletion reference.')
+  if(!/^[0-9a-f]{24}$/i.test(String(value)))throw new BackupError('Invalid deletion reference.')
   return new ObjectId(String(value))
 }
 const timestamp=value=>{
   const d=new Date(value)
-  if(value==null||!Number.isFinite(d.getTime()))throw new Error('Invalid deletion time.')
+  if(value==null||!Number.isFinite(d.getTime()))throw new BackupError('Invalid deletion time.')
   return d
 }
 export function validateLedger(ledger,manifest,now=new Date()){
-  if(ledger?.format!==1||ledger.sourceDb!==manifest.sourceDb||ledger.sourceEnvironment!==manifest.sourceEnvironment||!Array.isArray(ledger.entries))throw new Error('Deletion ledger does not match the source.')
+  if(ledger?.format!==1||ledger.sourceDb!==manifest.sourceDb||ledger.sourceEnvironment!==manifest.sourceEnvironment||!Array.isArray(ledger.entries))throw new BackupError('Deletion ledger does not match the source.')
   const captured=timestamp(ledger.capturedAt),created=timestamp(manifest.createdAt)
-  if(captured<created||captured>now||now-captured>24*3600000||now-created>30*86400000)throw new Error('Archive or deletion ledger is stale.')
+  if(captured<created||captured>now||now-captured>24*3600000||now-created>30*86400000)throw new BackupError('Archive or deletion ledger is stale.')
   return ledger.entries.map(e=>{
-    if(!['account','gym','tracking'].includes(e.scope))throw new Error('Unknown deletion scope.')
+    if(!['account','gym','tracking'].includes(e.scope))throw new BackupError('Unknown deletion scope.')
     const ownerId=id(e.ownerId),objectId=id(e.objectId),deletedAt=timestamp(e.deletedAt)
-    if(e.scope!=='gym'&&!ownerId.equals(objectId)||deletedAt>captured)throw new Error('Invalid deletion decision.')
+    if(e.scope!=='gym'&&!ownerId.equals(objectId)||deletedAt>captured)throw new BackupError('Invalid deletion decision.')
     return {scope:e.scope,ownerId,objectId,deletedAt,expiresAt:e.expiresAt==null?null:timestamp(e.expiresAt)}
   })
 }
@@ -32,12 +33,12 @@ export async function counts(db){
 }
 export async function checkCounts(db,expected){
   const actual=await counts(db)
-  for(const name of durableCollections)if(!Number.isSafeInteger(expected?.[name])||actual[name]!==expected[name])throw new Error('Restored durable collection count mismatch.')
+  for(const name of durableCollections)if(!Number.isSafeInteger(expected?.[name])||actual[name]!==expected[name])throw new BackupError('Durable collection count mismatch: '+name+'.')
 }
 export async function reconcileRestore(db,external,createdAt){
   // Only a quarantine database may be modified by this helper.
   const marker=await db.collection('environment').findOne({_id:'yesgym'})
-  if(!/^yesgym_restore_test(?:_[0-9a-f]+)?$/.test(db.databaseName)||marker?.environment!=='restore-test'||marker?.status!=='quarantined')throw new Error('Restore quarantine required.')
+  if(!/^yesgym_restore_test(?:_[0-9a-f]+)?$/.test(db.databaseName)||marker?.environment!=='restore-test'||marker?.status!=='quarantined')throw new BackupError('Restore quarantine required.')
   const ledger=db.collection('deletionLedger')
   const merged=new Map()
   for(const entry of [...await ledger.find().toArray(),...external]){
@@ -60,7 +61,7 @@ export async function reconcileRestore(db,external,createdAt){
         for(const name of trackingCollections)await db.collection(name).deleteMany({ownerId})
         await db.collection('users').updateOne({_id:ownerId},{$set:{suitability:'declined',suitabilityConfirmedAt:deletedAt}})
       }
-    }else throw new Error('Unknown restored deletion scope.')
+    }else throw new BackupError('Unknown restored deletion scope.')
     const filter={scope,ownerId,objectId}
     await ledger.updateOne(filter,{$set:{deletedAt,expiresAt:expiresAt??null}},{upsert:true})
   }
@@ -73,14 +74,14 @@ export async function reconcileRestore(db,external,createdAt){
     const invalid=await db.collection(name).aggregate([
       {$lookup:{from:'users',localField:'ownerId',foreignField:'_id',as:'owner'}},{$match:{owner:{$size:0}}},{$limit:1}
     ]).hasNext()
-    if(invalid)throw new Error('Orphaned restored owner data.')
+    if(invalid)throw new BackupError('Orphaned restored owner data.')
   }
   for(const name of gymCollections.filter(n=>n!=='gymDeletions')){
     const invalid=await db.collection(name).aggregate([
       {$lookup:{from:'gyms',let:{g:'$gymId',o:'$ownerId'},pipeline:[{$match:{$expr:{$and:[{$eq:['$_id','$$g']},{$eq:['$ownerId','$$o']}]}}}],as:'gym'}},{$match:{gym:{$size:0}}},{$limit:1}
     ]).hasNext()
-    if(invalid)throw new Error('Orphaned restored gym data.')
+    if(invalid)throw new BackupError('Orphaned restored gym data.')
   }
-  for(const name of transient)if(await db.collection(name).countDocuments())throw new Error('Transient authentication data remains.')
+  for(const name of transient)if(await db.collection(name).countDocuments())throw new BackupError('Transient authentication data remains.')
   return counts(db)
 }

@@ -1,15 +1,29 @@
 #!/bin/sh
+# GitHub-hosted Linux runner only: use tools from the same image as the
+# dedicated restore replica set. No host database credentials or .env mounts.
 set -eu
 tool=$(basename "$0")
-case "$tool" in mongodump|mongorestore) ;; *) exit 1;; esac
+case "$tool" in mongodump|mongorestore) ;; *) echo 'Unsupported backup tool' >&2; exit 1;; esac
 mount=
 for arg in "$@"; do
   case "$arg" in
-    --config=*) path=${arg#--config=}; parent=$(dirname "$path"); case "$parent" in "${TMPDIR:-/tmp}"/yesgym-tools-*) mount="$parent:$parent:ro";; *) exit 1;; esac ;;
+    --config=*)
+      path=${arg#--config=}
+      parent=$(dirname "$path")
+      case "$parent" in
+        "${TMPDIR:-/tmp}"/yesgym-tools-*) ;;
+        *) echo 'Invalid generated config file location' >&2; exit 1;;
+      esac
+      if [ ! -f "$path" ] || [ -L "$path" ]; then
+        echo 'Generated config file missing or not a regular file' >&2
+        exit 1
+      fi
+      mount="type=bind,source=$parent,target=$parent,readonly"
+      ;;
   esac
 done
 if [ -n "$mount" ]; then
-  exec docker run --rm -i --network host -v "$mount" mongo:8.0 "$tool" "$@"
+  exec docker run --rm -i --pull=never --network=host --mount "$mount" --entrypoint "$tool" mongo:8.0 "$@"
 else
-  exec docker run --rm -i --network host mongo:8.0 "$tool" "$@"
+  exec docker run --rm -i --pull=never --network=host --entrypoint "$tool" mongo:8.0 "$@"
 fi

@@ -34,19 +34,19 @@
     "test:performance": "node scripts/performance.js"
   },
   "dependencies": {
-    "@next/env": "16.3.5",
+    "@next/env": "16.5.3",
     "bcrypt": "6.0.0",
-    "mongoose": "9.10.1",
-    "next": "16.3.5",
+    "mongoose": "9.13.7",
+    "next": "16.5.3",
     "nodemailer": "11.4.1",
     "react": "19.2.8",
     "react-dom": "19.2.8",
-    "zod": "4.6.5"
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "eslint": "9.39.5",
-    "eslint-config-next": "16.3.5",
-    "vitest": "5.0.1"
+    "eslint-config-next": "16.5.3",
+    "vitest": "5.1.2"
   },
   "type": "module",
   "engines": {

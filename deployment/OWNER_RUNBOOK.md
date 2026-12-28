@@ -66,7 +66,9 @@ Prerequisites: install supported MongoDB Database Tools (`mongodump`, `mongorest
 
 ### Repeatable synthetic encrypted roundtrip (D04)
 
-After installing the documented native command-line tools, run in the backend repo:
+On macOS, install the native tools if absent (`brew install age mongodb/brew/mongodb-database-tools`). Check `age --version`, `age-keygen --version`, `mongodump --version` and `mongorestore --version`. The backup CLI accepts native classic and hybrid age public recipients; age itself validates the key. On GitHub-hosted Linux, CI uses age from apt and the database tools from the same MongoDB image as the restore replica set, using host networking and a read-only private temporary config mount. CI checks the actual network path, replica-set name/primary and tool versions before the roundtrip.
+
+Run in the backend repo:
 
 ```sh
 docker compose -f compose.restore.yml up -d --wait
@@ -75,7 +77,7 @@ npm run test:backup-roundtrip
 
 The harness requires **both** databases on the dedicated port-27019 restore replica set to be completely empty. It refuses preexisting data, creates a temporary private age identity, builds real indexes, checks actual encrypted MongoDB archive integrity and rejection of a corrupted ciphertext, restores into the quarantine database, verifies retained records plus deletion/credential reconciliation, and drops only databases bearing its unique run marker. It does not connect to the ordinary port-27018 test DB or Atlas. The same roundtrip has its own backend CI job. If a partial restore lacks its run marker, the script leaves it untouched for inspection. Never point it at owner data or delete an existing restore volume just to make the test pass.
 
-Actual tools/Atlas support, coherent source dump, dry-run/restore integrity and operational backup window remain unverified until a real synthetic CLI run succeeds. The existing integration test checks reconciliation using a disposable random quarantine DB, not the dump/encryption tools.
+On failure, retain the printed phase and sanitized diagnostic (tool name, exit status, allowlisted system/database error code or failure category). Raw stderr, database URIs, private key contents and assertion payloads are never printed. A failed restore with an unidentified partial database is deliberately not automatically deleted. The synthetic pass establishes isolated CLI roundtrip behavior, not actual Atlas support, production consistency windows or production recovery. The existing integration test checks reconciliation using a disposable random quarantine DB, not the dump/encryption tools.
 
 ## Protected local Compose self-hosting (development only)
 

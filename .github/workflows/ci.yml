@@ -38,12 +38,25 @@ jobs:
       - run: npm ci
       - run: sudo apt-get update && sudo apt-get install -y age
       - run: docker compose -f compose.restore.yml up -d --wait
+      - name: Verify restore-only replica set
+        run: |
+          docker version --format '{{.Server.Version}}'
+          docker compose -f compose.restore.yml ps
+          docker compose -f compose.restore.yml exec -T mongo-restore mongosh --quiet --port 27019 --eval 'const h=db.adminCommand({hello:1}); printjson({setName:h.setName, isWritablePrimary:h.isWritablePrimary}); if(h.setName!=="yesgym-restore-rs" || !h.isWritablePrimary) quit(1)'
       - name: Prepare MongoDB Database Tools wrappers
         run: |
           mkdir -p "$RUNNER_TEMP/yesgym-tools-bin"
           ln -s "$PWD/scripts/ci/mongo-tool" "$RUNNER_TEMP/yesgym-tools-bin/mongodump"
           ln -s "$PWD/scripts/ci/mongo-tool" "$RUNNER_TEMP/yesgym-tools-bin/mongorestore"
           echo "$RUNNER_TEMP/yesgym-tools-bin" >> "$GITHUB_PATH"
+      - name: Verify database tools and encryption executables
+        run: |
+          age --version
+          age-keygen --version
+          mongodump --version
+          mongorestore --version
+          # Verify the exact host-network path used by the containerized tools.
+          docker run --rm --pull=never --network=host --entrypoint mongosh mongo:8.0 --quiet --host 127.0.0.1 --port 27019 --eval 'const h=db.adminCommand({hello:1}); printjson({setName:h.setName, isWritablePrimary:h.isWritablePrimary}); if(h.setName!=="yesgym-restore-rs" || !h.isWritablePrimary) quit(1)'
       - run: npm run test:backup-roundtrip
       - if: always()
         run: docker compose -f compose.restore.yml down --volumes

@@ -18,3 +18,26 @@ it('production requires exact database/origin, SMTP, independent secrets and exp
   expect(()=>readConfig({...approved,VERCEL_ENV:'preview'})).toThrow()
   expect(()=>readConfig({...approved,MONGODB_DB:'yesgym_test'})).toThrow()
 })
+
+import {BackupError,BackupToolError,describeBackupFailure} from '../../scripts/backup/diagnostics.js'
+import {recipient} from '../../scripts/backup.js'
+it('backup diagnostics disclose stages/categories but not URIs, tokens, file paths or assertion data',()=>{
+  const secret='mongodb://private-user:secret-password@internal-db.example.test/private'
+  const tool=new BackupToolError('mongodump',{status:1,stderr:'server selection error: '+secret})
+  expect(describeBackupFailure(tool)).toBe('mongodump failed; exit 1; database connection or replica-set selection failed.')
+  expect(describeBackupFailure(new BackupToolError('age',{code:'ENOENT'}))).toMatch(/tool not installed/)
+  expect(describeBackupFailure(new BackupToolError('mongorestore',{status:125,stderr:'permission denied while trying to connect to the docker API '+secret}))).toMatch(/Docker daemon unavailable/)
+  expect(describeBackupFailure(new BackupToolError('mongorestore',{status:1,stderr:'unknown flag: '+secret}))).toMatch(/invalid or incompatible command options/)
+  expect(describeBackupFailure(new BackupToolError('age',{status:1,stderr:'secret-key '+secret}))).not.toContain(secret)
+  expect(describeBackupFailure(Object.assign(new Error(secret),{name:'MongoServerError',code:11000}))).toBe('MongoServerError (code 11000). Database details withheld.')
+  expect(describeBackupFailure(Object.assign(new Error(secret),{code:'ERR_ASSERTION'}))).not.toContain(secret)
+  expect(describeBackupFailure(new Error(secret))).toBe('Unexpected failure at the reported phase; raw details withheld.')
+  expect(describeBackupFailure(new BackupError('Source marker mismatch.'))).toBe('Source marker mismatch.')
+})
+
+it('recognizes bounded native classic and hybrid age public recipient shapes without accepting secret keys or argument injection',()=>{
+  const classic='age1'+'q'.repeat(58),hybrid='age1pq1'+'q'.repeat(1950)
+  expect(recipient(classic)).toBe(classic)
+  expect(recipient(hybrid)).toBe(hybrid)
+  for(const invalid of ['AGE-SECRET-KEY-1SECRET','-i key.txt',classic+'\n'+classic,'age1pq1q','age1pq1'+'q'.repeat(2200),null])expect(()=>recipient(invalid)).toThrow(/public age recipient/)
+})
