@@ -6,10 +6,10 @@ export async function rateLimit(config, action, key, limit, windowMs, now = Date
   const filter = {key:hmac(config.RATE_LIMIT_HASH_SECRET, action + ':' + key),action,windowStart:new Date(start)}
   const update = {$inc:{count:1},$setOnInsert:{expireAt:new Date(start+windowMs*2)}}
   let record
-  try { record = await RateLimit.findOneAndUpdate(filter,update,{upsert:true,new:true}).lean() }
+  try { record = await RateLimit.findOneAndUpdate(filter,update,{upsert:true,returnDocument:'after'}).lean() }
   catch (error) {
     if (error?.code !== 11000) throw error
-    record = await RateLimit.findOneAndUpdate(filter,{$inc:{count:1}},{new:true}).lean()
+    record = await RateLimit.findOneAndUpdate(filter,{$inc:{count:1}},{returnDocument:'after'}).lean()
   }
   if (!record || record.count > limit) throw new ApiError(429,'RATE_LIMITED','Too many requests. Please try again later.',undefined,{'Retry-After':String(Math.max(1,Math.ceil((start+windowMs-now)/1000)))})
 }

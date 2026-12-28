@@ -66,3 +66,50 @@ export const DeletionLedger = model('DeletionLedger', {
   deletedAt:{type:Date,required:true},expiresAt:{type:Date,required:true},
 },'deletionLedger',[[{scope:1,ownerId:1,objectId:1},{unique:true}],[{expiresAt:1},{expireAfterSeconds:0}]],false)
 export const models = [User,Session,Invitation,PendingRegistration,AccountToken,RateLimit,DeletionLedger]
+
+export const FitnessProfile = model('FitnessProfile',{
+  ownerId:id,heightCm:{type:Number,default:null},sexParameter:{type:String,enum:['male','female',null],default:null},
+  activityLevel:{type:String,enum:['sedentary','light','moderate','very_active','extra_active',null],default:null},version,
+},'fitnessProfiles',[[{ownerId:1},{unique:true}]])
+export const Bodyweight = model('Bodyweight',{
+  ownerId:id,logDate:{type:String,required:true},zone:{type:String,required:true},weightKg:{type:Number,required:true,min:30,max:350},
+  note:{type:String,maxlength:500,default:''},version,
+},'bodyweights',[[{ownerId:1,logDate:1},{unique:true}]])
+export const TargetEvent = model('TargetEvent',{
+  ownerId:id,kind:{type:String,enum:['maintenance','calories','protein','goal'],required:true},
+  effectiveDate:{type:String,required:true},acceptedAt:{type:Date,required:true},value:{type:Schema.Types.Mixed,default:null},
+  revision:{type:Number,required:true},source:{type:String,enum:['initial','userConfirmed','manual','cleared','safetyDisabled'],required:true},
+  calculationSnapshot:{type:Schema.Types.Mixed,default:null},
+},'targetEvents',[[{ownerId:1,kind:1,revision:1},{unique:true}],[{ownerId:1,kind:1,effectiveDate:-1,acceptedAt:-1,revision:-1},{}]])
+export const Exercise = model('Exercise',{
+  ownerId:id,normalizedName:{type:String,required:true},displayName:{type:String,required:true,maxlength:120},
+  type:{type:String,enum:['weighted','bodyweight','assisted'],required:true},
+  loadConvention:{type:String,enum:['barbell_total','machine_display','external_total','dumbbell_pair','dumbbell_single','none','assistance_kg'],required:true},
+  archived:{type:Boolean,default:false},version,
+},'exercises',[[{ownerId:1,normalizedName:1,type:1,loadConvention:1},{unique:true}],[{ownerId:1,archived:1,_id:1},{}]])
+export const Gym = model('Gym',{
+  ownerId:id,name:{type:String,required:true,maxlength:100},normalizedName:{type:String,required:true},
+  status:{type:String,enum:['active','archived','deleting'],default:'active'},version,writeSequence:{type:Number,default:0},archivedAt:nullableDate,
+},'gyms',[[{ownerId:1,normalizedName:1},{unique:true}],[{ownerId:1,status:1,_id:1},{}]])
+const slotSchema=new Schema({
+  slotId:id,exerciseId:id,targetSets:{type:Number,default:null},targetReps:{type:Number,default:null},
+  targetLoadKg:{type:Number,default:null},notes:{type:String,default:'',maxlength:500},
+},{_id:false,strict:'throw'})
+const daySchema=new Schema({dayId:id,dayNumber:{type:Number,required:true},name:{type:String,required:true,maxlength:100},exercises:[slotSchema]},{_id:false,strict:'throw'})
+export const WorkoutPlan=model('WorkoutPlan',{
+  ownerId:id,gymId:id,revision:{type:Number,required:true},structureVersion:{type:Number,required:true},cycleNumber:{type:Number,required:true},
+  days:[daySchema],version,
+},'workoutPlans',[[{ownerId:1,gymId:1},{unique:true}]])
+export const WorkoutPlanRevision=model('WorkoutPlanRevision',{
+  ownerId:id,gymId:id,planRevision:{type:Number,required:true},structureVersion:{type:Number,required:true},days:[daySchema],
+},'workoutPlanRevisions',[[{ownerId:1,gymId:1,planRevision:1},{unique:true}]])
+export const WorkoutCycle=model('WorkoutCycle',{
+  ownerId:id,gymId:id,structureVersion:{type:Number,required:true},cycleNumber:{type:Number,required:true},
+  status:{type:String,enum:['open','closed','abandoned'],required:true},
+  requiredDayIds:[Schema.Types.ObjectId],completedDayIds:[Schema.Types.ObjectId],closedAt:nullableDate,correctedAt:nullableDate,version,
+},'workoutCycles',[[{ownerId:1,gymId:1,structureVersion:1,cycleNumber:1},{unique:true}],[{ownerId:1,gymId:1,status:1},{unique:true,partialFilterExpression:{status:'open'}}]])
+export const IdempotencyKey=model('IdempotencyKey',{
+  ownerId:id,path:{type:String,required:true},requestId:{type:String,required:true},requestHash:{type:String,required:true},
+  resultId:id,expiresAt:{type:Date,required:true},
+},'idempotencyKeys',[[{ownerId:1,path:1,requestId:1},{unique:true}],[{expiresAt:1},{expireAfterSeconds:0}]])
+models.push(FitnessProfile,Bodyweight,TargetEvent,Exercise,Gym,WorkoutPlan,WorkoutPlanRevision,WorkoutCycle,IdempotencyKey)

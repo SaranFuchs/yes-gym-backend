@@ -15,6 +15,7 @@ await runOwner(async()=>{
       if(collections.some(c=>c.name!=='environment')) throw new Error('Unmarked nonempty database. Refusing to initialize.')
       await db.collection('environment').insertOne({_id:'yesgym',environment:config.APP_ENV,schemaVersion:1,status:'initializing',createdAt:new Date()})
     } else if(marker.environment!==config.APP_ENV||marker.schemaVersion!==1) throw new Error('Wrong database marker.')
+    await db.collection('environment').updateOne({_id:'yesgym',environment:config.APP_ENV,schemaVersion:1},{$set:{status:'initializing'}})
     for(const model of models) await model.createIndexes()
     await db.collection('environment').updateOne({_id:'yesgym',environment:config.APP_ENV,schemaVersion:1},{$set:{status:'ready'}})
     console.log('Initialized '+config.MONGODB_DB+' (schema version 1). No users were created.')

@@ -2,7 +2,7 @@
 
 Private, self-managed gym/workout tracker. This repository is the Next.js Node API side of the paired Yes Gym project.
 
-**Implementation milestone 0.1.0 — not a production release.** The account/security foundation is implemented; database integration and real SMTP are yet to be verified. Production configuration is deliberately rejected until the release gates are passed. No demo data, trainer roles, or old database migrations exist in this repository.
+**Implementation milestone 0.2.0 — not a production release.** The first two real MongoDB account transaction tests passed on the owner’s terminal. Profile and gym/plan modules have been added; the expanded integration suite and real SMTP remain unverified. Production configuration is deliberately rejected until the release gates are passed. No demo data, trainer roles, or old database migrations exist in this repository.
 
 The normative requirements package is copied unmodified at [docs/spec-v1.1/README.md](docs/spec-v1.1/README.md). See [RELEASE_REPORT.md](RELEASE_REPORT.md) for test evidence and unresolved gates.
 
@@ -29,7 +29,7 @@ npm run test:db:init
 YESGYM_RUN_INTEGRATION=true npm run test:integration
 ```
 
-The setup command creates a random secret configuration file with mode 600 only if absent. Integration tests refuse non-local/unmarked/non-test databases. Their SMTP sender is injected and never sends real email. They clean up only the synthetic records they create.
+After changing the schema, rerun npm run test:db:init before the integration suite. The setup command creates a random secret configuration file with mode 600 only if absent. Integration tests refuse non-local/unmarked/non-test databases. Their SMTP sender is injected and never sends real email. They clean up only the synthetic records they create.
 
 `docker compose -f compose.test.yml down` stops the isolated database without deleting its volume. Do not delete the volume unless you intend to remove all synthetic test data.
 
@@ -45,4 +45,4 @@ The implemented endpoint inventory is in [docs/implemented-api.json](docs/implem
 
 ## Deployment
 
-Do not deploy this milestone to a real production database or make real invitations. See the complete v1.1 deployment guide for owner decisions. Production, backup/restore, device tests, SMTP verification, sample account, gym/workout/nutrition/bodyweight modules and remaining test cases are outstanding.
+Do not deploy this milestone to a real production database or make real invitations. See the complete v1.1 deployment guide for owner decisions. Production, backup/restore, device tests, SMTP verification, sample account, workout recording/history/progress, nutrition/bodyweight logging, and remaining test cases are outstanding.

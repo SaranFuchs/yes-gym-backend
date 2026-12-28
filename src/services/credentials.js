@@ -1,8 +1,8 @@
 import bcrypt from 'bcrypt'
-import { User,Session,AccountToken,PendingRegistration,Invitation,DeletionLedger } from '../models/index.js'
+import { User,Session,AccountToken,PendingRegistration,Invitation,DeletionLedger,FitnessProfile,Bodyweight,TargetEvent,Exercise,Gym,WorkoutPlan,WorkoutPlanRevision,WorkoutCycle,IdempotencyKey } from '../models/index.js'
 import { transaction } from '../lib/db.js'
 import { createToken,tokenHash } from '../lib/tokens.js'
-import { ApiError,unauthorized } from '../lib/errors.js'
+import { ApiError,unauthorized,forbidden } from '../lib/errors.js'
 import { publicLimit,rateLimit } from '../lib/rate-limit.js'
 import { revokeSessions } from '../repositories/accounts.js'
 const HOUR=3600000
@@ -19,7 +19,7 @@ async function reauthenticate(auth,password) {
 async function issueToken(user,kind,raw,pendingEmail=null) {
   await transaction(async session=>{
     // A write serializes two token creations even when there is no preceding token.
-    const locked=await User.findOneAndUpdate({_id:user._id,status:'active',credentialVersion:user.credentialVersion},{$inc:{securitySequence:1}},{session,new:true}).lean()
+    const locked=await User.findOneAndUpdate({_id:user._id,status:'active',credentialVersion:user.credentialVersion},{$inc:{securitySequence:1}},{session,returnDocument:'after'}).lean()
     if(!locked)throw unauthorized()
     await AccountToken.updateMany({ownerId:user._id,kind,consumedAt:null},{$set:{consumedAt:now()}},{session})
     await AccountToken.create([{ownerId:user._id,kind,tokenHash:tokenHash(raw),pendingEmail,credentialVersion:user.credentialVersion,expiresAt:new Date(Date.now()+(kind==='reset'?HOUR/2:24*HOUR))}],{session})
@@ -77,8 +77,20 @@ export async function deleteAccount(auth,input) {
     await AccountToken.deleteMany({ownerId:user._id},{session})
     await PendingRegistration.deleteMany({emailNormalized:user.emailNormalized},{session})
     await Invitation.updateMany({consumedUserId:user._id},{$set:{consumedUserId:null}},{session})
-    // When domain collections are introduced, add them here before enabling release.
+    for(const Model of [FitnessProfile,Bodyweight,TargetEvent,Exercise,WorkoutPlanRevision,WorkoutCycle,WorkoutPlan,Gym,IdempotencyKey])await Model.deleteMany({ownerId:user._id},{session})
     await User.deleteOne({_id:user._id,status:'deleting'},{session})
+  })
+  return {deleted:true}
+}
+
+export async function deleteTrackingHistory(auth,input){
+  const user=await reauthenticate(auth,input.currentPassword)
+  if(user.capabilityBand!=='adult'||user.age<18)throw forbidden()
+  await transaction(async session=>{
+    const updated=await User.updateOne({_id:user._id,status:'active',credentialVersion:user.credentialVersion},{$set:{suitability:'declined',suitabilityConfirmedAt:new Date()},$inc:{version:1,securitySequence:1}},{session})
+    if(updated.modifiedCount!==1)throw unauthorized()
+    // Extend with food records/templates/day flags when those collections are added.
+    for(const Model of [FitnessProfile,Bodyweight,TargetEvent])await Model.deleteMany({ownerId:user._id},{session})
   })
   return {deleted:true}
 }

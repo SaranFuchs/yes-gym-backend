@@ -6,7 +6,7 @@ export const name = z.string().trim().min(1).max(100)
 export const password = z.string().min(12).max(72).refine(v => Buffer.byteLength(v, 'utf8') <= 72, 'Password exceeds 72 UTF-8 bytes.')
 export const token = z.string().refine(isToken, 'Invalid token.')
 export const age = z.number().int().min(13).max(120)
-export const objectId = z.string().regex(/^[a-f0-9]{24}$/i)
+export const objectId = z.string().regex(/^[a-f0-9]{24}$/i).transform(v=>v.toLowerCase())
 export const empty = z.strictObject({})
 export const loginInput = z.strictObject({ email, password: z.string().min(1).max(72).refine(v => Buffer.byteLength(v, 'utf8') <= 72) })
 export const preferencesInput = z.strictObject({ units: z.enum(['metric','imperial']), timeZone: z.string().refine(validZone) })
@@ -22,3 +22,29 @@ export const resetInput = z.strictObject({token,newPassword:password,confirmPass
 export const changePasswordInput = z.strictObject({currentPassword:z.string().min(1).max(72),newPassword:password,confirmPassword:z.string().max(72)}).refine(matching,matchMessage)
 export const changeEmailInput = z.strictObject({newEmail:email,currentPassword:z.string().min(1).max(72)})
 export const deleteAccountInput = z.strictObject({currentPassword:z.string().min(1).max(72),confirmation:z.literal('DELETE')})
+const decimal = (min,max,places) => z.number().finite().min(min).max(max).refine(v=>Math.abs(v*10**places-Math.round(v*10**places))<1e-7)
+export const suitabilityInput=z.strictObject({status:z.enum(['eligible','declined','unknown']),noticeVersion:z.literal('1.1')})
+export const profileInput=z.strictObject({
+  age:age.optional(),heightCm:decimal(100,250,2).nullable().optional(),
+  sexParameter:z.enum(['male','female']).nullable().optional(),
+  activityLevel:z.enum(['sedentary','light','moderate','very_active','extra_active']).nullable().optional(),
+  initialWeightKg:decimal(30,350,3).optional()
+})
+export const candidateInput=z.strictObject({candidateId:z.string().min(1).max(128),expectedInputsVersion:z.string().min(1).max(128)})
+export const dismissInput=z.strictObject({candidateId:z.string().min(1).max(128)})
+export const goalInput=z.strictObject({goal:z.enum(['cut','maintain','bulk']),cutSuitabilityConfirmed:z.boolean().optional()})
+export const targetsInput=z.strictObject({
+  calorieTarget:z.number().int().min(0).nullable().optional(),proteinTarget:decimal(0,1000,1).nullable().optional(),
+  basisRevision:z.string().min(1).max(128),source:z.enum(['suggested','manual','cleared']),cutSuitabilityConfirmed:z.boolean().optional()
+}).refine(v=>v.calorieTarget!==undefined||v.proteinTarget!==undefined)
+export const exerciseInput=z.strictObject({displayName:z.string().trim().min(1).max(120),type:z.enum(['weighted','bodyweight','assisted']),loadConvention:z.enum(['barbell_total','machine_display','external_total','dumbbell_pair','dumbbell_single','none','assistance_kg'])}).refine(v=>v.type==='bodyweight'?v.loadConvention==='none':v.type==='assisted'?v.loadConvention==='assistance_kg':!['none','assistance_kg'].includes(v.loadConvention))
+export const exerciseEditInput=z.strictObject({displayName:z.string().trim().min(1).max(120).optional(),archived:z.boolean().optional()}).refine(v=>Object.keys(v).length>0)
+const slotInput=z.strictObject({slotId:objectId.optional(),exerciseId:objectId,targetSets:z.number().int().min(1).max(20).nullable(),targetReps:z.number().int().min(1).max(100).nullable(),targetLoadKg:decimal(0,1000,3).nullable(),notes:z.string().max(500).default('')})
+const dayInput=z.strictObject({dayId:objectId.optional(),name,exercises:z.array(slotInput).min(1).max(30)}).refine(v=>new Set(v.exercises.map(e=>e.exerciseId)).size===v.exercises.length)
+export const planInput=z.strictObject({days:z.array(dayInput).min(1).max(7)})
+export const gymInput=z.strictObject({name,plan:planInput})
+export const gymEditInput=z.strictObject({name:name.optional(),status:z.enum(['active','archived']).optional(),confirm:z.boolean().optional()}).refine(v=>v.name!==undefined||v.status!==undefined)
+export const lastGymInput=z.strictObject({gymId:objectId})
+export const gymDeleteInput=z.strictObject({confirm:z.literal(true),confirmationName:z.string().min(1).max(100)})
+
+export const deleteTrackingInput=z.strictObject({currentPassword:z.string().min(1).max(72),confirmation:z.literal('DELETE TRACKING DATA')})

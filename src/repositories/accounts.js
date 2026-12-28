@@ -1,7 +1,7 @@
 import { User, Session } from '../models/index.js'
 import { ApiError,notFound } from '../lib/errors.js'
 export async function updateOwnAccount(ownerId,version,fields) {
-  const user=await User.findOneAndUpdate({_id:ownerId,status:'active',version},{$set:fields,$inc:{version:1}},{new:true,runValidators:true}).lean()
+  const user=await User.findOneAndUpdate({_id:ownerId,status:'active',version},{$set:fields,$inc:{version:1}},{returnDocument:'after',runValidators:true}).lean()
   if (user) return user
   const latest=await User.findOne({_id:ownerId,status:'active'}).select('version').lean()
   if(!latest) throw notFound()

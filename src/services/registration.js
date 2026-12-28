@@ -39,7 +39,7 @@ export async function resendVerification(config,input,mailer) {
     const row=await PendingRegistration.findOne({invitationId:invite._id,emailNormalized:input.email,expiresAt:{$gt:now}}).sort({createdAt:-1}).session(session).lean()
     if(!row||await User.exists({emailNormalized:input.email}).session(session))return null
     await PendingRegistration.deleteMany({invitationId:invite._id,emailNormalized:input.email,_id:{$ne:row._id}},{session})
-    return PendingRegistration.findOneAndUpdate({_id:row._id,invitationId:invite._id},{$set:{tokenHash:tokenHash(raw),expiresAt:new Date(Date.now()+24*HOUR)}},{new:true,session}).lean()
+    return PendingRegistration.findOneAndUpdate({_id:row._id,invitationId:invite._id},{$set:{tokenHash:tokenHash(raw),expiresAt:new Date(Date.now()+24*HOUR)}},{returnDocument:'after',session}).lean()
   })
   if(pending)await sendGeneric(mailer,'verification',input.email,raw)
   return received
