@@ -11,6 +11,7 @@ const configSchema = z.object({
   RATE_LIMIT_HASH_SECRET: secret,
   ENABLE_MINOR_INVITES: bool,
   MAINTENANCE_MODE: bool,
+  PRODUCTION_RELEASE_APPROVED: bool,
   SMTP_HOST: z.string().optional(),
   SMTP_PORT: z.string().optional(),
   SMTP_SECURE: z.string().optional(),
@@ -40,8 +41,8 @@ export function readConfig(env = process.env) {
       c.SMTP_PORT !== '465' || c.SMTP_SECURE !== 'true') {
       throw new Error('Invalid production configuration.')
     }
-    // Interim build: remove only after Phase 9/10 release gates are passed.
-    throw new Error('Production release is not authorized for this implementation milestone.')
+    // Owner sets this only after the documented production acceptance gates.
+    if(!c.PRODUCTION_RELEASE_APPROVED)throw new Error('Production release has not been approved.')
   }
   if (env.VERCEL_ENV === 'production' && c.APP_ENV !== 'production' && c.APP_ENV !== 'test') throw new Error('Production deployment cannot use development data.')
   return Object.freeze(c)

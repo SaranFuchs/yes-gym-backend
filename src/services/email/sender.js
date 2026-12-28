@@ -15,6 +15,9 @@ export function accountEmail(kind,origin,rawToken) {
 }
 // Tests can inject a Nodemailer transport without any live mailbox or token logging.
 export function createEmailSender(config,transport) {
+  if(!transport&&config.APP_ENV==='test'){
+    return {async send(_kind,to){if(!String(to).endsWith('@example.test'))throw unavailable()}}
+  }
   if(!transport) {
     if(!config.SMTP_USER||!config.SMTP_APP_PASSWORD||!config.SMTP_FROM||
       config.SMTP_HOST!=='smtp.gmail.com'||config.SMTP_PORT!=='465'||config.SMTP_SECURE!=='true') throw unavailable()

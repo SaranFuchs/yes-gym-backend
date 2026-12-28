@@ -1,0 +1,15 @@
+# A separate disposable restore-only database. Never expose it beyond localhost.
+name: yesgym-restore-test
+services:
+  mongo-restore:
+    image: mongo:8.0
+    command: ["mongod", "--replSet", "yesgym-restore-rs", "--bind_ip_all", "--port", "27019"]
+    ports: ["127.0.0.1:27019:27019"]
+    volumes: ["restore-test-data:/data/db"]
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--port", "27019", "--eval", "try { if (rs.status().myState === 1) quit(0) } catch (e) { rs.initiate({_id:'yesgym-restore-rs',members:[{_id:0,host:'localhost:27019'}]}) }; quit(1)"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+volumes:
+  restore-test-data:

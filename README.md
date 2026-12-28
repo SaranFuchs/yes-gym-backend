@@ -2,7 +2,7 @@
 
 Private, self-managed gym/workout tracker. This repository is the Next.js Node API side of the paired Yes Gym project.
 
-**Implementation milestone 0.5.0 — not a production release.** The owner confirmed all 13 MongoDB integration tests passed at 0.4.0 and both repos were pushed. Phase 7 adds gym-specific exercise graphs and personal records, aligned bodyweight and intake history, today's nutrition dashboard summary and a private CSV ZIP export. The new integration suite has 16 cases; rerun it in the isolated test database before proceeding. Production remains deliberately blocked.
+**Implementation milestone 0.6.0 — release candidate, not production-approved.** The owner confirmed all 16 MongoDB integration tests passed at 0.5.0 and both repos were pushed. Phase 8/9 adds installable public-only PWA shell, release CI, API request schema inventory, browser acceptance scaffolding, authenticated local Compose, Vercel configuration instructions and encrypted backup/quarantined restore operations. The new integration suite expects 17 tests. Complete the [owner runbook](deployment/OWNER_RUNBOOK.md) before production authorization.
 
 The normative requirements package is copied unmodified at [docs/spec-v1.1/README.md](docs/spec-v1.1/README.md). See [RELEASE_REPORT.md](RELEASE_REPORT.md) for test evidence and unresolved gates.
 
@@ -41,7 +41,7 @@ First start Docker Desktop and run the disposable test setup above. After updati
 npm run test:db:init && YESGYM_RUN_INTEGRATION=true npm run test:integration
 ```
 
-The integration suite uses disposable, randomly named accounts, not the owner's sample. The expected checkpoint total is 16 tests. When the tests pass, create the owner sample account from the backend folder:
+The integration suite uses disposable, randomly named accounts, not the owner's sample. The expected checkpoint total is 17 tests. When the tests pass, create the owner sample account from the backend folder:
 
 ```bash
 SAMPLE_USER_EMAIL=sample-user@example.test SAMPLE_TEST_MONGODB_HOST=localhost:27018 \
@@ -94,6 +94,6 @@ Authenticated endpoints `GET /me/progress/bodyweight`, `GET /me/progress/calorie
 
 `GET /api/v1/me/export` returns a private, no-store ZIP with linked CSV tables in canonical units. It includes archived gyms and excludes deleting gyms, drafts, credentials and other users. A bounded 32 MiB CSV content limit prevents runaway server memory; larger exports return a clear 413 error, rather than silently truncating data. Read-only records are assembled in cursor batches in a transaction; no archive persists on the server. A minor receives workout CSVs only; a restricted adult may export previously collected adult data. No new dependencies or database schema migration.
 
-## Deployment
+## Deployment, PWA and owner operations
 
-Do not deploy this milestone to a real production database or make real invitations. See the complete v1.1 deployment guide for owner decisions. Production, backup/restore, device tests, SMTP verification, owner sample account handover/visual acceptance, real-DB analytics/export integration, PWA, and remaining test cases are outstanding.
+Follow [deployment/OWNER_RUNBOOK.md](deployment/OWNER_RUNBOOK.md) for PWA/browser acceptance, separate Vercel test and production projects, test sample handoff, manual encrypted backup/verify/restore/prune, local self-hosting, owner security gates and the remaining checks. Actual SMTP, production infrastructure, physical device tests, live restore and portability validation are not yet verified. Production remains opt-in and is not approved.

@@ -4,7 +4,7 @@ import bcrypt from 'bcrypt'
 import {randomBytes,randomUUID} from 'node:crypto'
 import {readConfig} from '../../src/lib/config.js'
 import {connectDatabase} from '../../src/lib/db.js'
-import {User,models,Bodyweight,FitnessProfile,TargetEvent,NutritionEntry,NutritionDay,NutritionTemplate,Exercise} from '../../src/models/index.js'
+import {User,models,DeletionLedger,Bodyweight,FitnessProfile,TargetEvent,NutritionEntry,NutritionDay,NutritionTemplate,Exercise} from '../../src/models/index.js'
 import {setSuitability,saveProfile,acceptMaintenance,changeGoal,saveTargets,getProfile} from '../../src/services/profile.js'
 import {createExercise,createGym} from '../../src/services/gyms.js'
 import {getNutritionDay,addNutritionEntry,editNutritionEntry,deleteNutritionEntry,copyNutritionEntry,completeNutritionDay,listNutritionTemplates,addNutritionTemplate,editNutritionTemplate,deleteNutritionTemplate,logNutritionTemplate} from '../../src/services/nutrition.js'
@@ -172,6 +172,7 @@ it('N05/A14: restricted routes, declined access immediately revoked, explicit tr
   await expect(listBodyweight(adult,query())).rejects.toMatchObject({status:403})
   expect(await NutritionEntry.countDocuments({ownerId:adult.user._id})).toBeGreaterThan(0)
   await deleteTrackingHistory(adult,{currentPassword:rawPassword,confirmation:'DELETE TRACKING DATA'})
+  expect(await DeletionLedger.exists({scope:'tracking',ownerId:adult.user._id,objectId:adult.user._id})).toBeTruthy()
   for(const model of [NutritionEntry,NutritionDay,NutritionTemplate,Bodyweight,FitnessProfile,TargetEvent])expect(await model.countDocuments({ownerId:adult.user._id})).toBe(0)
   expect(await Exercise.countDocuments({ownerId:adult.user._id})).toBe(1)
   await addNutritionEntry(other,food(today),randomUUID())

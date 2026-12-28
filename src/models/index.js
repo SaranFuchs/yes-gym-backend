@@ -62,7 +62,7 @@ export const RateLimit = model('RateLimit', {
   expireAt:{type:Date,required:true},
 }, 'rateLimits', [[{key:1,action:1,windowStart:1},{unique:true}],[{expireAt:1},{expireAfterSeconds:0}]], false)
 export const DeletionLedger = model('DeletionLedger', {
-  scope: {type:String,enum:['account','gym'],required:true},ownerId:id,objectId:id,
+  scope: {type:String,enum:['account','gym','tracking'],required:true},ownerId:id,objectId:id,
   deletedAt:{type:Date,required:true},expiresAt:nullableDate,
 },'deletionLedger',[[{scope:1,ownerId:1,objectId:1},{unique:true}],[{expiresAt:1},{expireAfterSeconds:0}]],false)
 export const models = [User,Session,Invitation,PendingRegistration,AccountToken,RateLimit,DeletionLedger]

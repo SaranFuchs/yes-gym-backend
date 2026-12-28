@@ -1,6 +1,6 @@
 {
   "name": "yes-gym-backend",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "private": true,
   "scripts": {
     "dev": "next dev --hostname localhost",
@@ -20,7 +20,16 @@
     "seed:sample-user": "node scripts/sample-user.js create",
     "seed:sample-user:reset": "node scripts/sample-user.js reset",
     "seed:sample-user:remove": "node scripts/sample-user.js remove",
-    "test:dev": "node scripts/dev-test.js"
+    "test:dev": "node scripts/dev-test.js",
+    "backup:create": "node scripts/backup.js create",
+    "backup:ledger": "node scripts/backup.js ledger",
+    "backup:verify": "node scripts/backup.js verify",
+    "backup:restore": "node scripts/backup.js restore",
+    "backup:prune": "node scripts/backup.js prune",
+    "test:e2e": "node scripts/e2e-runner.js",
+    "smoke": "node scripts/smoke.js",
+    "api:contract": "node scripts/api-contract.js",
+    "api:check": "node scripts/api-contract.js --check"
   },
   "dependencies": {
     "@next/env": "16.3.5",

@@ -89,6 +89,7 @@ export async function deleteTrackingHistory(auth,input){
   await transaction(async session=>{
     const updated=await User.updateOne({_id:user._id,status:'active',credentialVersion:user.credentialVersion},{$set:{suitability:'declined',suitabilityConfirmedAt:new Date()},$inc:{version:1,securitySequence:1}},{session})
     if(updated.modifiedCount!==1)throw unauthorized()
+    await DeletionLedger.updateOne({scope:'tracking',ownerId:user._id,objectId:user._id},{$set:{deletedAt:now(),expiresAt:new Date(Date.now()+31*24*HOUR)}},{session,upsert:true})
     for(const Model of [FitnessProfile,Bodyweight,TargetEvent,NutritionEntry,NutritionDay,NutritionTemplate])await Model.deleteMany({ownerId:user._id},{session})
     await IdempotencyKey.deleteMany({ownerId:user._id,path:{$regex:/^\/me\/(?:nutrition(?:\/|$)|bodyweight(?:\/|$))/}},{session})
   })

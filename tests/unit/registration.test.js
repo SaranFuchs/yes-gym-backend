@@ -34,3 +34,9 @@ describe('registration and email boundaries',()=>{
     expect(deleteAccountInput.safeParse({currentPassword:'example',confirmation:'delete'}).success).toBe(false)
   })
 })
+
+it('test mail adapter accepts synthetic recipients only and never uses a real mailbox',async()=>{
+  const mailer=createEmailSender({APP_ENV:'test',APP_ORIGIN:'https://test.example.test'})
+  await expect(mailer.send('verification','fixture@example.test','synthetic-token')).resolves.toBeUndefined()
+  await expect(mailer.send('verification','not-a-fixture@example.com','synthetic-token')).rejects.toMatchObject({status:503})
+})

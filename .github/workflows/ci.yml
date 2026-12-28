@@ -1,0 +1,27 @@
+name: Backend CI
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run api:check
+      - run: npm run build
+      - run: docker compose -f compose.test.yml up -d --wait
+      - run: npm run test:setup && npm run test:db:init
+      - run: npm run test:integration
+        env:
+          YESGYM_RUN_INTEGRATION: "true"
+      - run: npm audit --audit-level=high
+      - if: always()
+        run: docker compose -f compose.test.yml down --volumes

@@ -1,0 +1,9 @@
+.git
+node_modules
+.next
+coverage
+test-results
+.env*
+.sample-user-credentials
+*.age
+*.log
