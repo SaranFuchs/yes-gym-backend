@@ -1,6 +1,6 @@
 {
   "name": "yes-gym-backend",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "scripts": {
     "dev": "next dev --hostname localhost",
@@ -15,7 +15,8 @@
     "invite:revoke": "node scripts/invite.js revoke",
     "test:integration": "vitest run tests/integration",
     "test:setup": "node scripts/setup-test-env.js",
-    "test:db:init": "node --env-file=.env.integration.local scripts/db-init.js --environment test"
+    "test:db:init": "node --env-file=.env.integration.local scripts/db-init.js --environment test",
+    "gyms:resume-deletions": "node scripts/resume-gym-deletions.js"
   },
   "dependencies": {
     "@next/env": "16.3.5",

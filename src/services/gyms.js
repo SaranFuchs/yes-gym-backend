@@ -1,9 +1,12 @@
 import mongoose from 'mongoose'
-import { User,Gym,Exercise,WorkoutPlan,WorkoutPlanRevision,WorkoutCycle,DeletionLedger } from '../models/index.js'
+import { User,Gym,Exercise,WorkoutPlan,WorkoutPlanRevision,WorkoutCycle,WorkoutDraft,WorkoutSession,DeletionLedger,GymDeletion } from '../models/index.js'
 import { transaction } from '../lib/db.js'
 import { ApiError,notFound } from '../lib/errors.js'
 import { lockOwner,idempotencyLookup,saveIdempotency } from '../repositories/domain.js'
 import { normalizeName,structureSignature,planSignature,cycleState } from '../domain/workout-plan.js'
+import { attemptGymDeletion,pendingGymDeletions } from './gym-deletions.js'
+import { latestIndicators } from './workouts.js'
+import { capabilitiesFor } from '../domain/capabilities.js'
 import { objectId } from '../lib/validation.js'
 const newId=()=>new mongoose.Types.ObjectId()
 const invalid=message=>new ApiError(400,'VALIDATION_ERROR',message)
@@ -34,7 +37,10 @@ async function fetchCycle(plan,session=null){
 async function summary(gym,session=null){
   const plan=await fetchPlan(gym.ownerId,gym._id,session)
   const cycle=await fetchCycle(plan,session)
-  return {id:String(gym._id),name:gym.name,status:gym.status,version:gym.version,dayCount:plan.days.length,...cycleState(plan,cycle),sessionCount:0,hasDraft:false}
+  const filter={ownerId:gym.ownerId,gymId:gym._id}
+  const sessionCount=await WorkoutSession.countDocuments(filter).session(session)
+  const hasDraft=Boolean(await WorkoutDraft.exists(filter).session(session))
+  return {id:String(gym._id),name:gym.name,status:gym.status,version:gym.version,dayCount:plan.days.length,...cycleState(plan,cycle),sessionCount,hasDraft}
 }
 async function page(Model,filter,searchParams){
   const limit=Number(searchParams.get('limit')??25),cursor=searchParams.get('cursor')
@@ -113,7 +119,7 @@ export async function listGyms(auth,params){
   if(!['active','archived','all'].includes(status))throw invalid('Invalid gym status.')
   const result=await page(Gym,{ownerId:auth.user._id,status:status==='all'?{$in:['active','archived']}:status},params)
   const items=await Promise.all(result.items.map(g=>summary(g)))
-  return {items,nextCursor:result.nextCursor,lastGymId:auth.user.lastGymId?String(auth.user.lastGymId):null}
+  return {items,deletions:await pendingGymDeletions(auth),nextCursor:result.nextCursor,lastGymId:auth.user.lastGymId?String(auth.user.lastGymId):null}
 }
 export async function createGym(auth,input,requestId){
   return transaction(async session=>{
@@ -160,28 +166,29 @@ export async function editGym(auth,id,input,version){
   })
 }
 export async function deleteGym(auth,id,input,version){
-  return transaction(async session=>{
+  const operation=await transaction(async session=>{
     const owner=await lockOwner(auth,session),gym=await gymById(owner._id,id,session,true)
     if(version!==gym.version)throw conflict()
-    if(input.confirmationName!==gym.name)throw invalid('Type the exact gym name.')
-    const filter={ownerId:owner._id,gymId:gym._id}
-    await DeletionLedger.create([{scope:'gym',ownerId:owner._id,objectId:gym._id,deletedAt:new Date(),expiresAt:new Date(Date.now()+31*86400000)}],{session})
-    await WorkoutPlanRevision.deleteMany(filter,{session});await WorkoutCycle.deleteMany(filter,{session});await WorkoutPlan.deleteMany(filter,{session})
+    if(input.confirm!==true||input.confirmationName!==gym.name)throw invalid('Type the exact gym name and confirm deletion.')
+    await DeletionLedger.create([{scope:'gym',ownerId:owner._id,objectId:gym._id,deletedAt:new Date(),expiresAt:null}],{session})
+    const [op]=await GymDeletion.create([{ownerId:owner._id,gymId:gym._id}],{session})
+    await Gym.updateOne({ownerId:owner._id,_id:gym._id},{$set:{status:'deleting'},$inc:{version:1}},{session})
     await User.updateOne({_id:owner._id,lastGymId:gym._id},{$set:{lastGymId:null},$inc:{version:1}},{session})
-    await Gym.deleteOne(owned(owner._id,gym._id),{session})
-    return {deleted:true}
+    return op.toObject()
   })
+  return attemptGymDeletion(operation.ownerId,operation.gymId,operation._id)
 }
-async function planResponse(gym,plan,session=null){
+async function planResponse(gym,plan,user,session=null){
   const cycle=await fetchCycle(plan,session)
   const library=await Exercise.find({ownerId:gym.ownerId,_id:{$in:plan.days.flatMap(d=>d.exercises.map(s=>s.exerciseId))}}).session(session).lean()
   const lookup=new Map(library.map(e=>[String(e._id),publicExercise(e)]))
+  const indicators=capabilitiesFor(user).adultProgression?await latestIndicators(gym.ownerId,gym._id,library.map(e=>e._id),session):null
   return {gymId:String(gym._id),gymName:gym.name,status:gym.status,revision:plan.revision,structureVersion:plan.structureVersion,version:plan.version,...cycleState(plan,cycle),
-    days:plan.days.map(day=>({dayId:String(day.dayId),dayNumber:day.dayNumber,name:day.name,exercises:day.exercises.map(s=>({slotId:String(s.slotId),exerciseId:String(s.exerciseId),targetSets:s.targetSets,targetReps:s.targetReps,targetLoadKg:s.targetLoadKg,notes:s.notes,exercise:lookup.get(String(s.exerciseId))}))}))}
+    days:plan.days.map(day=>({dayId:String(day.dayId),dayNumber:day.dayNumber,name:day.name,exercises:day.exercises.map(s=>({slotId:String(s.slotId),exerciseId:String(s.exerciseId),targetSets:s.targetSets,targetReps:s.targetReps,targetLoadKg:s.targetLoadKg,notes:s.notes,exercise:lookup.get(String(s.exerciseId)),...(indicators?.[String(s.exerciseId)]?{indicator:indicators[String(s.exerciseId)]}:{})}))}))}
 }
 export async function getPlan(auth,id){
   const gym=await gymById(auth.user._id,id)
-  return planResponse(gym,await fetchPlan(auth.user._id,gym._id))
+  return planResponse(gym,await fetchPlan(auth.user._id,gym._id),auth.user)
 }
 export async function editPlan(auth,id,input,version){
   return transaction(async session=>{
@@ -191,13 +198,13 @@ export async function editPlan(auth,id,input,version){
     const old=await fetchPlan(user._id,gym._id,session)
     if(old.version!==version)throw conflict()
     const days=await makeDays(user._id,input.days,session,old)
-    if(planSignature(old.days)===planSignature(days))return planResponse(gym,old,session)
+    if(planSignature(old.days)===planSignature(days))return planResponse(gym,old,user,session)
     const structural=structureSignature(old.days)!==structureSignature(days)
     if(structural)await WorkoutCycle.updateOne({ownerId:user._id,gymId:gym._id,status:'open'},{$set:{status:'abandoned',closedAt:new Date()}},{session})
     const next=await WorkoutPlan.findOneAndUpdate({ownerId:user._id,gymId:gym._id},{$set:{days,structureVersion:old.structureVersion+(structural?1:0),cycleNumber:structural?1:old.cycleNumber},$inc:{revision:1,version:1}},{session,returnDocument:'after'}).lean()
     await recordRevision(next,session)
     if(structural)await openCycle(next,session)
-    return planResponse(gym,next,session)
+    return planResponse(gym,next,user,session)
   })
 }
 export async function dashboard(auth){

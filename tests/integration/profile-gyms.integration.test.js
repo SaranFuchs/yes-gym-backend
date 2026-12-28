@@ -4,13 +4,13 @@ import bcrypt from 'bcrypt'
 import {randomBytes,randomUUID} from 'node:crypto'
 import {readConfig} from '../../src/lib/config.js'
 import {connectDatabase} from '../../src/lib/db.js'
-import {User,FitnessProfile,Bodyweight,TargetEvent,Exercise,Gym,WorkoutPlan,WorkoutPlanRevision,WorkoutCycle,IdempotencyKey,DeletionLedger} from '../../src/models/index.js'
+import {User,FitnessProfile,Bodyweight,TargetEvent,Exercise,Gym,WorkoutPlan,WorkoutPlanRevision,WorkoutCycle,IdempotencyKey,GymDeletion,DeletionLedger} from '../../src/models/index.js'
 import {setSuitability,saveProfile,acceptMaintenance,changeGoal,saveTargets,getTargets,getProfile} from '../../src/services/profile.js'
 import {createExercise,createGym,getPlan,editPlan,editGym,deleteGym,listGyms,selectGym,dashboard} from '../../src/services/gyms.js'
 let config,adult,other,minor
 const owners=[]
 const suffix=randomBytes(8).toString('hex')
-const models=[FitnessProfile,Bodyweight,TargetEvent,Exercise,WorkoutPlanRevision,WorkoutCycle,WorkoutPlan,Gym,IdempotencyKey,DeletionLedger]
+const models=[FitnessProfile,Bodyweight,TargetEvent,Exercise,WorkoutPlanRevision,WorkoutCycle,WorkoutPlan,Gym,IdempotencyKey,GymDeletion,DeletionLedger]
 async function fixture(label,age,capabilityBand){
   const user=await User.create({name:'Synthetic '+label,emailNormalized:label+'-'+suffix+'@example.test',passwordHash:await bcrypt.hash(randomBytes(24).toString('base64url'),12),age,capabilityBand,noticeVersion:'1.1',noticeAcceptedAt:new Date()})
   owners.push(user._id)

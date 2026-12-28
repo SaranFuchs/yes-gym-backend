@@ -63,7 +63,7 @@ export const RateLimit = model('RateLimit', {
 }, 'rateLimits', [[{key:1,action:1,windowStart:1},{unique:true}],[{expireAt:1},{expireAfterSeconds:0}]], false)
 export const DeletionLedger = model('DeletionLedger', {
   scope: {type:String,enum:['account','gym'],required:true},ownerId:id,objectId:id,
-  deletedAt:{type:Date,required:true},expiresAt:{type:Date,required:true},
+  deletedAt:{type:Date,required:true},expiresAt:nullableDate,
 },'deletionLedger',[[{scope:1,ownerId:1,objectId:1},{unique:true}],[{expiresAt:1},{expireAfterSeconds:0}]],false)
 export const models = [User,Session,Invitation,PendingRegistration,AccountToken,RateLimit,DeletionLedger]
 
@@ -113,3 +113,43 @@ export const IdempotencyKey=model('IdempotencyKey',{
   resultId:id,expiresAt:{type:Date,required:true},
 },'idempotencyKeys',[[{ownerId:1,path:1,requestId:1},{unique:true}],[{expiresAt:1},{expireAfterSeconds:0}]])
 models.push(FitnessProfile,Bodyweight,TargetEvent,Exercise,Gym,WorkoutPlan,WorkoutPlanRevision,WorkoutCycle,IdempotencyKey)
+
+const actualSetSchema=new Schema({
+  setNumber:{type:Number,required:true,min:1,max:50},reps:{type:Number,default:null,min:0,max:1000},
+  loadKg:{type:Number,default:null,min:0,max:1000},
+},{_id:false,strict:'throw'})
+const snapshotSchema=new Schema({
+  targetSets:{type:Number,default:null},targetReps:{type:Number,default:null},targetLoadKg:{type:Number,default:null},
+  notes:{type:String,default:'',maxlength:500},
+},{_id:false,strict:'throw'})
+const previousSchema=new Schema({
+  sessionId:id,completionDate:{type:String,required:true},sets:[actualSetSchema],
+},{_id:false,strict:'throw'})
+const workoutResultSchema=new Schema({
+  exerciseId:id,slotId:{type:Schema.Types.ObjectId,default:null},
+  exerciseName:{type:String,required:true,maxlength:120},
+  type:{type:String,enum:['weighted','bodyweight','assisted'],required:true},
+  loadConvention:{type:String,enum:['barbell_total','machine_display','external_total','dumbbell_pair','dumbbell_single','none','assistance_kg'],required:true},
+  targetSnapshot:{type:snapshotSchema,required:true},sets:[actualSetSchema],
+  notes:{type:String,default:'',maxlength:500},
+  previous:{type:previousSchema,default:null},
+},{_id:false,strict:'throw'})
+const workoutFields={
+  ownerId:id,gymId:id,dayId:id,dayNumber:{type:Number,required:true,min:1,max:7},
+  dayName:{type:String,required:true,maxlength:100},
+  planRevision:{type:Number,required:true,min:1},structureVersion:{type:Number,required:true,min:1},cycleNumber:{type:Number,required:true,min:1},
+  completionDate:{type:String,required:true},zone:{type:String,required:true},
+  exercises:[workoutResultSchema],notes:{type:String,default:'',maxlength:500},version,
+}
+export const WorkoutDraft=model('WorkoutDraft',workoutFields,'workoutDrafts',[[{ownerId:1,gymId:1},{unique:true}]])
+export const WorkoutSession=model('WorkoutSession',workoutFields,'workoutSessions',[
+  [{ownerId:1,gymId:1,completionDate:-1,createdAt:-1,_id:-1},{}],
+  [{ownerId:1,gymId:1,structureVersion:1,cycleNumber:1,dayId:1},{}],
+  [{ownerId:1,gymId:1,'exercises.exerciseId':1,completionDate:-1,createdAt:-1},{}],
+])
+models.push(WorkoutDraft,WorkoutSession)
+export const GymDeletion=model('GymDeletion',{
+  ownerId:id,gymId:id,status:{type:String,enum:['deleting','retrying','deleted'],default:'deleting'},
+  stage:{type:Number,default:0},sequence:{type:Number,default:0},expiresAt:nullableDate,
+},'gymDeletions',[[{ownerId:1,gymId:1},{unique:true}],[{ownerId:1,status:1,_id:1},{}],[{status:1,_id:1},{}],[{expiresAt:1},{expireAfterSeconds:0}]])
+models.push(GymDeletion)

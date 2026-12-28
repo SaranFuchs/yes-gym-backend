@@ -2,7 +2,7 @@
 
 Private, self-managed gym/workout tracker. This repository is the Next.js Node API side of the paired Yes Gym project.
 
-**Implementation milestone 0.2.0 — not a production release.** The first two real MongoDB account transaction tests passed on the owner’s terminal. Profile and gym/plan modules have been added; the expanded integration suite and real SMTP remain unverified. Production configuration is deliberately rejected until the release gates are passed. No demo data, trainer roles, or old database migrations exist in this repository.
+**Implementation milestone 0.3.0 — not a production release.** The owner reported four passing real MongoDB integration tests at 0.2.0. This milestone adds workout drafts, actual records, independent cycle completion, history corrections and resumable gym deletion; three new integration tests require an owner-terminal run. Production remains deliberately blocked. No demo data, trainer roles, or old database migrations exist in this repository.
 
 The normative requirements package is copied unmodified at [docs/spec-v1.1/README.md](docs/spec-v1.1/README.md). See [RELEASE_REPORT.md](RELEASE_REPORT.md) for test evidence and unresolved gates.
 
@@ -33,6 +33,16 @@ After changing the schema, rerun npm run test:db:init before the integration sui
 
 `docker compose -f compose.test.yml down` stops the isolated database without deleting its volume. Do not delete the volume unless you intend to remove all synthetic test data.
 
+## Resume confirmed gym deletions
+
+A confirmed deletion immediately removes the gym from accessible views. Cleanup runs in batches of up to 100 child documents with owner and gym predicates. The pending operation remains visible until the gym is purged. In the existing test-only environment, if a confirmed operation remains pending, run:
+
+```bash
+node --env-file=.env.integration.local scripts/resume-gym-deletions.js --environment test
+```
+
+For a configured owner-local environment use `npm run gyms:resume-deletions -- --environment dev` (match the configured environment exactly). The command resumes only previously confirmed operations; it does not initiate deletions.
+
 ## Checks
 
 ```bash
@@ -45,4 +55,4 @@ The implemented endpoint inventory is in [docs/implemented-api.json](docs/implem
 
 ## Deployment
 
-Do not deploy this milestone to a real production database or make real invitations. See the complete v1.1 deployment guide for owner decisions. Production, backup/restore, device tests, SMTP verification, sample account, workout recording/history/progress, nutrition/bodyweight logging, and remaining test cases are outstanding.
+Do not deploy this milestone to a real production database or make real invitations. See the complete v1.1 deployment guide for owner decisions. Production, backup/restore, device tests, SMTP verification, sample account, real-DB workout recording/history integration, progress graphs, nutrition/bodyweight logging, and remaining test cases are outstanding.
