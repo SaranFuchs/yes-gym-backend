@@ -22,6 +22,28 @@ jobs:
       - run: npm run test:integration
         env:
           YESGYM_RUN_INTEGRATION: "true"
+      - run: npm run test:performance
       - run: npm audit --audit-level=high
       - if: always()
         run: docker compose -f compose.test.yml down --volumes
+  encrypted-backup-roundtrip:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - run: sudo apt-get update && sudo apt-get install -y age
+      - run: docker compose -f compose.restore.yml up -d --wait
+      - name: Prepare MongoDB Database Tools wrappers
+        run: |
+          mkdir -p "$RUNNER_TEMP/yesgym-tools-bin"
+          ln -s "$PWD/scripts/ci/mongo-tool" "$RUNNER_TEMP/yesgym-tools-bin/mongodump"
+          ln -s "$PWD/scripts/ci/mongo-tool" "$RUNNER_TEMP/yesgym-tools-bin/mongorestore"
+          echo "$RUNNER_TEMP/yesgym-tools-bin" >> "$GITHUB_PATH"
+      - run: npm run test:backup-roundtrip
+      - if: always()
+        run: docker compose -f compose.restore.yml down --volumes

@@ -9,11 +9,11 @@ import {Readable,Writable} from 'node:stream'
 import {createGunzip} from 'node:zlib'
 import {parseArgs} from 'node:util'
 import {createInterface} from 'node:readline/promises'
+import {pathToFileURL} from 'node:url'
 import mongoose from 'mongoose'
 import {ownerConfig} from './owner-config.js'
 import {connectDatabase} from '../src/lib/db.js'
 import {checkCounts,counts,reconcileRestore,validateLedger} from './backup/reconcile.js'
-const action=process.argv.splice(2,1)[0]
 const root=resolve(import.meta.dirname,'..')
 const release=JSON.parse(await readFile(join(root,'package.json'),'utf8')).version
 const day=86400000
@@ -74,7 +74,7 @@ async function manifestFor(file){
   if(await hashFile(file)!==manifest.sha256)fail('Encrypted archive checksum mismatch.')
   return manifest
 }
-async function verifyArchive(file,identity){
+export async function verifyArchive(file,identity){
   const manifest=await manifestFor(file)
   let bytes=0
   await decrypt(file,identity,stream=>pipeline(stream,createGunzip(),new Writable({write(chunk,_encoding,done){bytes+=chunk.length;done()}})))
@@ -88,9 +88,15 @@ async function sourceConfig(names){
   const db=(await connectDatabase(config)).connection.db
   return {config,values,db}
 }
-async function createArchive(){
-  const {config,values,db}=await sourceConfig(['output','recipient'])
-  const output=await privateDir(values.output),to=recipient(values.recipient),createdAt=new Date().toISOString()
+async function assertBackupSource(config,db){
+  if(!config.MAINTENANCE_MODE||db.databaseName!==config.MONGODB_DB)fail('Paused marked source required.')
+  const marker=await db.collection('environment').findOne({_id:'yesgym'})
+  if(marker?.environment!==config.APP_ENV||marker.schemaVersion!==1||marker.status!=='ready')fail('Source marker mismatch.')
+}
+export async function writeArchive({config,db,output,recipient:publicRecipient}){
+  await assertBackupSource(config,db)
+  output=await privateDir(output)
+  const to=recipient(publicRecipient),createdAt=new Date().toISOString()
   const base='yesgym-'+config.APP_ENV+'-'+createdAt.replaceAll(/[:.]/g,'-')+'-'+randomUUID().slice(0,8)+'.archive.age'
   const final=join(output,base),partial=final+'.partial'
   try{
@@ -104,23 +110,35 @@ async function createArchive(){
     const manifest={format:1,schemaVersion:1,release,sourceDb:config.MONGODB_DB,sourceEnvironment:config.APP_ENV,createdAt,archive:base,sha256:await hashFile(partial),counts:before}
     await writeFile(final+'.manifest.json.partial',JSON.stringify(manifest,null,2)+'\n',{mode:0o600,flag:'wx'})
     await rename(partial,final);await rename(final+'.manifest.json.partial',final+'.manifest.json')
-    console.log('Encrypted archive created:',final,'\nVerify it with backup:verify and your private age identity.')
+    return {file:final,manifest}
   }catch(error){await unlink(partial).catch(()=>{});await unlink(final+'.manifest.json.partial').catch(()=>{});throw error}
-  finally{await mongoose.disconnect();console.log('Backup operation ended. Owner: restore normal service after verifying the maintenance window result.')}
+}
+async function createArchive(){
+  const {config,values,db}=await sourceConfig(['output','recipient'])
+  try{
+    const {file}=await writeArchive({config,db,output:values.output,recipient:values.recipient})
+    console.log('Encrypted archive created:',file,'\nVerify it with backup:verify and your private age identity.')
+  }finally{await mongoose.disconnect();console.log('Backup operation ended. Owner: restore normal service after verifying the maintenance window result.')}
+}
+export async function writeLedger({config,db,output,recipient:publicRecipient}){
+  await assertBackupSource(config,db)
+  output=await privateDir(output)
+  const to=recipient(publicRecipient),capturedAt=new Date().toISOString()
+  const entries=[]
+  for await(const e of db.collection('deletionLedger').find({},{projection:{_id:0,scope:1,ownerId:1,objectId:1,deletedAt:1,expiresAt:1}})){
+    entries.push(e);if(entries.length>50000)fail('Deletion ledger is too large for the bounded capture. Stop and arrange a verified private restore.')
+  }
+  const final=join(output,'yesgym-'+config.APP_ENV+'-'+capturedAt.replaceAll(/[:.]/g,'-')+'-'+randomUUID().slice(0,8)+'.ledger.age')
+  const body=JSON.stringify({format:1,sourceDb:config.MONGODB_DB,sourceEnvironment:config.APP_ENV,capturedAt,entries})
+  await encryptStream(Readable.from([body]),final+'.partial',to)
+  await rename(final+'.partial',final)
+  return final
 }
 async function captureLedger(){
   const {config,values,db}=await sourceConfig(['output','recipient'])
   try{
-    const output=await privateDir(values.output),to=recipient(values.recipient),capturedAt=new Date().toISOString()
-    const entries=[]
-    for await(const e of db.collection('deletionLedger').find({},{projection:{_id:0,scope:1,ownerId:1,objectId:1,deletedAt:1,expiresAt:1}})){
-      entries.push(e);if(entries.length>50000)fail('Deletion ledger is too large for the bounded capture. Stop and arrange a verified private restore.')
-    }
-    const final=join(output,'yesgym-'+config.APP_ENV+'-'+capturedAt.replaceAll(/[:.]/g,'-')+'-'+randomUUID().slice(0,8)+'.ledger.age')
-    const body=JSON.stringify({format:1,sourceDb:config.MONGODB_DB,sourceEnvironment:config.APP_ENV,capturedAt,entries})
-    await encryptStream(Readable.from([body]),final+'.partial',to)
-    await rename(final+'.partial',final)
-    console.log('Encrypted current deletion ledger:',final)
+    const file=await writeLedger({config,db,output:values.output,recipient:values.recipient})
+    console.log('Encrypted current deletion ledger:',file)
   }finally{await mongoose.disconnect()}
 }
 async function readLedger(file,identity){
@@ -128,15 +146,11 @@ async function readLedger(file,identity){
   await decrypt(file,identity,stream=>pipeline(stream,new Writable({write(chunk,_encoding,done){size+=chunk.length;if(size>32*1024*1024)return done(new Error('Deletion ledger too large.'));chunks.push(chunk);done()}})))
   return JSON.parse(Buffer.concat(chunks).toString('utf8'))
 }
-async function restore(){
-  const {values}=parseArgs({options:options('file','ledger','identity','environment'),strict:true})
-  if(values.environment!=='restore-test')fail('Restore only supports --environment restore-test.')
-  const file=await privateFile(values.file),identity=await privateFile(values.identity),ledgerFile=await privateFile(values.ledger)
+export async function restoreFromFiles({file,ledgerFile,identity,uri,authorize}){
+  file=await privateFile(file);identity=await privateFile(identity);ledgerFile=await privateFile(ledgerFile)
   const manifest=await verifyArchive(file,identity),external=validateLedger(await readLedger(ledgerFile,identity),manifest)
-  try{process.loadEnvFile('.env.restore.local')}catch(e){if(e.code!=='ENOENT')throw e}
-  const uri=process.env.RESTORE_MONGODB_URI
   if(!/^mongodb:\/\/(?:localhost|127\.0\.0\.1):27019\/yesgym_restore_test\?replicaSet=yesgym-restore-rs(?:&directConnection=true)?$/.test(uri??''))fail('Restore URI must point only to the dedicated localhost restore replica set on port 27019.')
-  await confirm('RESTORE','Restore to the dedicated empty yesgym_restore_test database only.')
+  await authorize()
   const client=new mongoose.mongo.MongoClient(uri,{serverSelectionTimeoutMS:5000})
   try{
     await client.connect()
@@ -154,9 +168,17 @@ async function restore(){
     for(const name of ['users','gyms','workoutSessions','bodyweights','nutritionEntries']){
       if(!(await db.collection(name).indexes()).some(i=>i.name!=='_id_'))fail('Expected restored indexes are missing.')
     }
-    console.log('Isolated restore reconciled and quarantined. Counts:',JSON.stringify(after))
-    console.log('No production promotion is implemented. Review data and deletion decisions before any separately authorized recovery.')
+    return after
   }finally{await client.close()}
+}
+async function restore(){
+  const {values}=parseArgs({options:options('file','ledger','identity','environment'),strict:true})
+  if(values.environment!=='restore-test')fail('Restore only supports --environment restore-test.')
+  try{process.loadEnvFile('.env.restore.local')}catch(e){if(e.code!=='ENOENT')throw e}
+  const after=await restoreFromFiles({file:values.file,ledgerFile:values.ledger,identity:values.identity,uri:process.env.RESTORE_MONGODB_URI,
+    authorize:()=>confirm('RESTORE','Restore to the dedicated empty yesgym_restore_test database only.')})
+  console.log('Isolated restore reconciled and quarantined. Counts:',JSON.stringify(after))
+  console.log('No production promotion is implemented. Review data and deletion decisions before any separately authorized recovery.')
 }
 async function verify(){
   const {values}=parseArgs({options:options('file','identity'),strict:true})
@@ -181,6 +203,8 @@ async function prune(){
   for(const file of candidates){await unlink(file);await unlink(file+'.manifest.json')}
   console.log('Pruned',candidates.length,'archive pairs. Separate ledger files are retained; review them manually.')
 }
+if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
+const action=process.argv.splice(2,1)[0]
 try{
   const actions={create:createArchive,ledger:captureLedger,verify,restore,prune}
   if(!actions[action])fail('Use backup:create, backup:ledger, backup:verify, backup:restore or backup:prune.')
@@ -192,3 +216,4 @@ try{
   else if(/^(?:age|mongodump|mongorestore) (?:cannot be started|failed)/.test(e?.message??''))console.error(e.message)
   process.exitCode=1
 }finally{await mongoose.disconnect().catch(()=>{})}
+}

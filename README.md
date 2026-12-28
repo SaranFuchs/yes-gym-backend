@@ -2,7 +2,7 @@
 
 Private, self-managed gym/workout tracker. This repository is the Next.js Node API side of the paired Yes Gym project.
 
-**Implementation milestone 0.6.0 — release candidate, not production-approved.** The owner confirmed all 16 MongoDB integration tests passed at 0.5.0 and both repos were pushed. Phase 8/9 adds installable public-only PWA shell, release CI, API request schema inventory, browser acceptance scaffolding, authenticated local Compose, Vercel configuration instructions and encrypted backup/quarantined restore operations. The new integration suite expects 17 tests. Complete the [owner runbook](deployment/OWNER_RUNBOOK.md) before production authorization.
+**Implementation milestone 0.6.0 — release candidate, not production-approved.** The owner confirmed all 16 MongoDB integration tests passed at 0.5.0 and both repos were pushed. Phase 8/9 adds installable public-only PWA shell, release CI, API request schema inventory, browser acceptance scaffolding, authenticated local Compose, Vercel configuration instructions and encrypted backup/quarantined restore operations. The new integration suite expects 17 tests. The release acceptance tooling now includes guarded browser, ten-user performance and actual encrypted backup roundtrip runners. Complete the [owner runbook](deployment/OWNER_RUNBOOK.md) before production authorization.
 
 The normative requirements package is copied unmodified at [docs/spec-v1.1/README.md](docs/spec-v1.1/README.md). See [RELEASE_REPORT.md](RELEASE_REPORT.md) for test evidence and unresolved gates.
 

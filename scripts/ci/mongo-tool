@@ -1,0 +1,15 @@
+#!/bin/sh
+set -eu
+tool=$(basename "$0")
+case "$tool" in mongodump|mongorestore) ;; *) exit 1;; esac
+mount=
+for arg in "$@"; do
+  case "$arg" in
+    --config=*) path=${arg#--config=}; parent=$(dirname "$path"); case "$parent" in "${TMPDIR:-/tmp}"/yesgym-tools-*) mount="$parent:$parent:ro";; *) exit 1;; esac ;;
+  esac
+done
+if [ -n "$mount" ]; then
+  exec docker run --rm -i --network host -v "$mount" mongo:8.0 "$tool" "$@"
+else
+  exec docker run --rm -i --network host mongo:8.0 "$tool" "$@"
+fi

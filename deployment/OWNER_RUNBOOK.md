@@ -21,9 +21,19 @@ Start backend with `npm run test:dev`, frontend with `npm run dev` in separate t
 
 ### Browser acceptance (U01–U07, M13)
 
-Playwright was not installable in the agent shell. After network availability, in the frontend repo run `npm install --save-dev --save-exact @playwright/test` and `npx playwright install chromium firefox webkit`. Review and commit the exact dependency and lockfile changes; this is the only pending new dependency and is test-only. Then stop both local servers (runner launches its own), and in backend run `npm run test:e2e`. It creates a random disposable sample identity, starts localhost servers, runs Chromium/Firefox/WebKit/mobile emulation, captures only synthetic post-login screenshots at the listed widths, tests read-only gym selections/graphs/export/PWA/offline/logout, and removes the disposable fixture in finally. No owner sample credentials are used. The suite is not a substitute for the entire manual test matrix.
+Playwright is pinned in the frontend lockfile. On a fresh checkout, in the frontend repo run `npm ci` and `npx playwright install chromium firefox webkit`. The current Mac has all three browser executables installed. Then stop both local servers (runner launches its own), and in backend run `npm run test:e2e`. It creates a random disposable sample identity, starts localhost servers, runs Chromium/Firefox/WebKit/mobile emulation, captures only synthetic post-login screenshots at the listed widths, tests read-only gym selections/graphs/export/PWA/offline/logout, and removes the disposable fixture in finally. No owner sample credentials are used. The suite is not a substitute for the entire manual test matrix.
 
-Manually test Safari and Brave on iPhone and MacBook: onboarding, select each gym, start any day, edit actual sets, switch gyms and resume independent drafts, offline/reconnect, archive/restore, corrections, progress point selection and imperial units, nutrition incomplete/complete and tracking deletion, CSV and logout; check UI/keyboard/focus/text zoom at all specified sizes. Use disposable test accounts for destructive tests. Check Home Screen installation only where browser supports it. Browser capability, physical device, accessibility and performance numbers are **not yet verified**. Run the 10-user representative workload specified in U07 on isolated test data, record cold/warm p95 and environment; do not run load tests on production free tier.
+Manually test Safari and Brave on iPhone and MacBook: onboarding, select each gym, start any day, edit actual sets, switch gyms and resume independent drafts, offline/reconnect, archive/restore, corrections, progress point selection and imperial units, nutrition incomplete/complete and tracking deletion, CSV and logout; check UI/keyboard/focus/text zoom at all specified sizes. Use disposable test accounts for destructive tests. Check Home Screen installation only where browser supports it. Browser capability, physical device, accessibility and performance numbers are **not yet verified**.
+
+### Automated performance (U07)
+
+In the backend repo, with the normal isolated Docker test replica running and initialized:
+
+```sh
+npm run build && npm run test:performance
+```
+
+This starts an optimized standalone backend on loopback port 3011, seeds ten randomly named synthetic sample users with about three years of history across three gyms each, checks the indexed first history page, measures cold readiness, concurrent login and warm dashboard/history/graph reads plus nutrition writes, validates pagination and prints per-operation p95. It fails the warm API target if p95 is 2 seconds or higher. Cleanup removes only the generated tagged identities; it never changes the owner's sample account. The benchmark also runs in backend CI. Record its output and the browser usable-page timings; local loopback/CI timing is not evidence of deployed broadband response times, physical-device performance or a complete database query-count audit. Do not run load tests on production free tier.
 
 ## Isolated staging on Vercel (owner)
 
@@ -54,7 +64,18 @@ Prerequisites: install supported MongoDB Database Tools (`mongodump`, `mongorest
 6. `npm run backup:restore -- --file /PRIVATE/BACKUPS/ARCHIVE.archive.age --ledger /PRIVATE/BACKUPS/FRESH.ledger.age --identity /PRIVATE/PATH/identity.txt --environment restore-test`. Typed RESTORE required. Verifies encrypted archive/manifest/ledger, restores matching namespace only, compares durable collection counts and indexes, quarantines marker, reconciles account/gym/tracking deletion ledger, purges sessions/invites/pending registration/reset/email-change tokens/rate limits/idempotency/sample fixture markers, checks owner/gym relationships and clears stale active gym selections. No production promotion path exists. If interrupted, quarantine data is not normal app-readable and subsequent restore refuses nonempty target. Investigate discrepancies before a separate owner-authorized recovery. Only if you explicitly intend to clear this disposable restore volume, `docker compose -f compose.restore.yml down --volumes` destroys the isolated restored data, not the normal test DB.
 7. `npm run backup:prune -- --output /PRIVATE/BACKUPS --retention-days 30` lists qualified managed archive/manifest pairs and requires typed PRUNE; separate encrypted ledger captures are retained and require manual owner review. Do not keep archives older than deletion-ledger protection (restore refuses >30 days). A downloaded CSV is not a full database backup. Account deletion cannot erase files manually exported by users.
 
-Actual tools/Atlas support, coherent source dump, dry-run/restore integrity and operational backup window remain unverified until a real synthetic CLI run succeeds. The new integration test checks reconciliation using a disposable random quarantine DB, not the dump/encryption tools.
+### Repeatable synthetic encrypted roundtrip (D04)
+
+After installing the documented native command-line tools, run in the backend repo:
+
+```sh
+docker compose -f compose.restore.yml up -d --wait
+npm run test:backup-roundtrip
+```
+
+The harness requires **both** databases on the dedicated port-27019 restore replica set to be completely empty. It refuses preexisting data, creates a temporary private age identity, builds real indexes, checks actual encrypted MongoDB archive integrity and rejection of a corrupted ciphertext, restores into the quarantine database, verifies retained records plus deletion/credential reconciliation, and drops only databases bearing its unique run marker. It does not connect to the ordinary port-27018 test DB or Atlas. The same roundtrip has its own backend CI job. If a partial restore lacks its run marker, the script leaves it untouched for inspection. Never point it at owner data or delete an existing restore volume just to make the test pass.
+
+Actual tools/Atlas support, coherent source dump, dry-run/restore integrity and operational backup window remain unverified until a real synthetic CLI run succeeds. The existing integration test checks reconciliation using a disposable random quarantine DB, not the dump/encryption tools.
 
 ## Protected local Compose self-hosting (development only)
 

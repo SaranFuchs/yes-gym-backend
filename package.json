@@ -29,7 +29,9 @@
     "test:e2e": "node scripts/e2e-runner.js",
     "smoke": "node scripts/smoke.js",
     "api:contract": "node scripts/api-contract.js",
-    "api:check": "node scripts/api-contract.js --check"
+    "api:check": "node scripts/api-contract.js --check",
+    "test:backup-roundtrip": "node scripts/backup-roundtrip.js",
+    "test:performance": "node scripts/performance.js"
   },
   "dependencies": {
     "@next/env": "16.3.5",
