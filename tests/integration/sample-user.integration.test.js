@@ -14,6 +14,7 @@ import {createSample,inspectSample,resetSample,removeSample} from '../../scripts
 import {SampleFixture} from '../../scripts/sample/model.js'
 import {expectedFixedDays} from '../helpers/sample-spec.js'
 import {addNutritionEntry,addNutritionTemplate,getNutritionDay} from '../../src/services/nutrition.js'
+import {exerciseProgress,trackingProgress} from '../../src/services/progress.js'
 import {localDate} from '../../src/lib/time.js'
 const suffix=randomBytes(12).toString('hex'),emailAddress='sample-it-'+suffix+'@example.test',otherEmail='unrelated-'+suffix+'@example.test'
 const seeds={gym2:123,gym3:456},password=()=>randomBytes(32).toString('base64url')
@@ -77,6 +78,13 @@ it('SU-01–09,11–13: concurrent creation, normal login, exact fixed data, det
   const benches=plans.map(p=>p.days[0].exercises.find(e=>e.exercise.displayName==='Incline bench press'))
   expect(new Set(benches.map(e=>e.exerciseId)).size).toBe(1)
   expect(benches.map(e=>e.targetLoadKg)).toEqual([42.5,35,40])
+  for(let i=0;i<gyms.length;i++){
+    const progress=await exerciseProgress(auth,gyms[i].id,benches[i].exerciseId,'all')
+    expect(progress.points).toEqual([]);expect(progress.personalRecords).toEqual({})
+  }
+  const weight=await trackingProgress(auth,'30d','bodyweight'),calories=await trackingProgress(auth,'30d','calories')
+  expect(weight.points.filter(p=>p.weightKg!==null)).toHaveLength(1)
+  expect(weight.summary.changeKg).toBeNull();expect(calories.points.every(p=>p.actualKcal===null)).toBe(true)
   const allDays=plans.flatMap(p=>p.days)
   expect(new Set(allDays.map(d=>d.dayId)).size).toBe(9)
   const slots=allDays.flatMap(d=>d.exercises)

@@ -6,6 +6,7 @@ import { lockOwner,idempotencyLookup,saveIdempotency } from '../repositories/dom
 import { normalizeName,structureSignature,planSignature,cycleState } from '../domain/workout-plan.js'
 import { attemptGymDeletion,pendingGymDeletions } from './gym-deletions.js'
 import { latestIndicators } from './workouts.js'
+import { getNutritionDay } from './nutrition.js'
 import { capabilitiesFor } from '../domain/capabilities.js'
 import { objectId } from '../lib/validation.js'
 const newId=()=>new mongoose.Types.ObjectId()
@@ -209,5 +210,9 @@ export async function editPlan(auth,id,input,version){
 }
 export async function dashboard(auth){
   const gym=auth.user.lastGymId?await Gym.findOne({_id:auth.user.lastGymId,ownerId:auth.user._id,status:'active'}).lean():null
-  return {gym:gym?{...await summary(gym),gymId:String(gym._id)}:null,nutrition:null}
+  const day=capabilitiesFor(auth.user).nutrition?await getNutritionDay(auth):null
+  const nutrition=day?{date:day.date,totals:day.totals,targets:day.targets,complete:day.complete}:null
+  const result=gym?await summary(gym):null
+  const plan=gym?await fetchPlan(auth.user._id,gym._id):null
+  return {gym:result?{...result,gymId:String(gym._id),suggestedDayName:plan.days.find(d=>String(d.dayId)===result.suggestedDayId)?.name??null}:null,nutrition}
 }

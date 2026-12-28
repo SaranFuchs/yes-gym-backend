@@ -2,7 +2,7 @@
 
 Private, self-managed gym/workout tracker. This repository is the Next.js Node API side of the paired Yes Gym project.
 
-**Implementation milestone 0.4.0 — not a production release.** The owner reported all ten 0.3.1 MongoDB integration tests passed, both repositories were pushed, and the test-only sample account was created and its normal login verified. This checkpoint adds nutrition entry/template/copy/completion routes, dated bodyweight measurement and confirmed replacement routes, and their frontend pages. Three new integration tests require a marked test database run; progress charts and export remain later phases. Production remains deliberately blocked.
+**Implementation milestone 0.5.0 — not a production release.** The owner confirmed all 13 MongoDB integration tests passed at 0.4.0 and both repos were pushed. Phase 7 adds gym-specific exercise graphs and personal records, aligned bodyweight and intake history, today's nutrition dashboard summary and a private CSV ZIP export. The new integration suite has 16 cases; rerun it in the isolated test database before proceeding. Production remains deliberately blocked.
 
 The normative requirements package is copied unmodified at [docs/spec-v1.1/README.md](docs/spec-v1.1/README.md). See [RELEASE_REPORT.md](RELEASE_REPORT.md) for test evidence and unresolved gates.
 
@@ -41,7 +41,7 @@ First start Docker Desktop and run the disposable test setup above. After updati
 npm run test:db:init && YESGYM_RUN_INTEGRATION=true npm run test:integration
 ```
 
-The integration suite uses disposable, randomly named accounts, not the owner's sample. The expected checkpoint total is 13 tests. When the tests pass, create the owner sample account from the backend folder:
+The integration suite uses disposable, randomly named accounts, not the owner's sample. The expected checkpoint total is 16 tests. When the tests pass, create the owner sample account from the backend folder:
 
 ```bash
 SAMPLE_USER_EMAIL=sample-user@example.test SAMPLE_TEST_MONGODB_HOST=localhost:27018 \
@@ -88,6 +88,12 @@ npm run build
 
 The implemented endpoint inventory is in [docs/implemented-api.json](docs/implemented-api.json). Authenticated mutations need `X-CSRF-Token`, exact configured Origin and a JSON body. The frontend obtains CSRF through the session endpoint and retains it in memory only.
 
+## Analytics and data export
+
+Authenticated endpoints `GET /me/progress/bodyweight`, `GET /me/progress/calories`, and `GET /me/gyms/:gymId/progress/exercises/:id` (under `/api/v1`) accept `range=7d|30d|90d|1y|all`, default 30d. The tracking graphs use the same calendar bounds; all-time sparse histories preserve explicit gaps. Exercise points and records never mix gyms; records are recalculated from current saved sessions. Minors receive only applicable neutral metrics. Dashboard does not expose bodyweight.
+
+`GET /api/v1/me/export` returns a private, no-store ZIP with linked CSV tables in canonical units. It includes archived gyms and excludes deleting gyms, drafts, credentials and other users. A bounded 32 MiB CSV content limit prevents runaway server memory; larger exports return a clear 413 error, rather than silently truncating data. Read-only records are assembled in cursor batches in a transaction; no archive persists on the server. A minor receives workout CSVs only; a restricted adult may export previously collected adult data. No new dependencies or database schema migration.
+
 ## Deployment
 
-Do not deploy this milestone to a real production database or make real invitations. See the complete v1.1 deployment guide for owner decisions. Production, backup/restore, device tests, SMTP verification, owner sample account handover/visual acceptance, real-DB tracking integration, progress graphs, and remaining test cases are outstanding.
+Do not deploy this milestone to a real production database or make real invitations. See the complete v1.1 deployment guide for owner decisions. Production, backup/restore, device tests, SMTP verification, owner sample account handover/visual acceptance, real-DB analytics/export integration, PWA, and remaining test cases are outstanding.
