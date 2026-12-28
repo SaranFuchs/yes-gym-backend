@@ -27,6 +27,10 @@ export async function connectDatabase(config = readConfig()) {
   }
   return cache.promise
 }
-export async function transaction(work) {
+export async function transaction(work, existingSession=null) {
+  if(existingSession){
+    if(!existingSession.inTransaction())throw new Error('An active transaction is required.')
+    return work(existingSession)
+  }
   return mongoose.connection.transaction(work)
 }

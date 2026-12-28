@@ -62,7 +62,7 @@ export async function listExercises(auth,params){
   const result=await page(Exercise,filter,params)
   return {...result,items:result.items.map(publicExercise)}
 }
-export async function createExercise(auth,input,requestId){
+export async function createExercise(auth,input,requestId,existingSession=null){
   return transaction(async session=>{
     const user=await lockOwner(auth,session);usable(user)
     const path='/me/exercises',ownerId=user._id
@@ -74,7 +74,7 @@ export async function createExercise(auth,input,requestId){
     const [exercise]=await Exercise.create([{ownerId,normalizedName,...input}],{session})
     await saveIdempotency(ownerId,path,requestId,requestHash,exercise._id,session)
     return publicExercise(exercise)
-  })
+  },existingSession)
 }
 export async function editExercise(auth,id,input,version){
   assertId(id)
@@ -121,7 +121,7 @@ export async function listGyms(auth,params){
   const items=await Promise.all(result.items.map(g=>summary(g)))
   return {items,deletions:await pendingGymDeletions(auth),nextCursor:result.nextCursor,lastGymId:auth.user.lastGymId?String(auth.user.lastGymId):null}
 }
-export async function createGym(auth,input,requestId){
+export async function createGym(auth,input,requestId,existingSession=null){
   return transaction(async session=>{
     const user=await lockOwner(auth,session);usable(user)
     const ownerId=user._id,path='/me/gyms'
@@ -136,16 +136,16 @@ export async function createGym(auth,input,requestId){
     await User.updateOne({_id:ownerId},{$set:{lastGymId:gym._id,firstPlanCompletedAt:user.firstPlanCompletedAt??new Date()},$inc:{version:1}},{session})
     await saveIdempotency(ownerId,path,requestId,requestHash,gym._id,session)
     return summary(gym,session)
-  })
+  },existingSession)
 }
 export async function getGym(auth,id){return summary(await gymById(auth.user._id,id))}
-export async function selectGym(auth,id){
+export async function selectGym(auth,id,existingSession=null){
   return transaction(async session=>{
     const user=await lockOwner(auth,session),gym=await gymById(user._id,id,session,true)
     if(gym.status!=='active')throw new ApiError(409,'GYM_ARCHIVED','Restore this gym before selecting it.')
     await User.updateOne({_id:user._id},{$set:{lastGymId:gym._id},$inc:{version:1}},{session})
     return {gymId:String(gym._id)}
-  })
+  },existingSession)
 }
 export async function editGym(auth,id,input,version){
   return transaction(async session=>{

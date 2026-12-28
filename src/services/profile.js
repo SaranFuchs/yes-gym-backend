@@ -42,7 +42,7 @@ async function disableUnsafe(s,session,cutConfirmed=false) {
   if(!validProteinTarget(s.summary.proteinGrams,s.estimate))await append(s.user,'protein',null,'safetyDisabled',session)
 }
 export async function getProfile(auth,config){return publicProfile(await state(auth.user,null,config))}
-export async function setSuitability(auth,config,input){
+export async function setSuitability(auth,config,input,existingSession=null){
   return transaction(async session=>{
     const owner=await lockOwner(auth,session)
     if(owner.capabilityBand!=='adult'||owner.age<18){if(input.status==='eligible')throw forbidden();return publicProfile(await state(owner,session,config))}
@@ -52,9 +52,9 @@ export async function setSuitability(auth,config,input){
       await append(updated,'protein',null,'safetyDisabled',session)
     }
     return publicProfile(await state(updated,session,config))
-  })
+  },existingSession)
 }
-export async function saveProfile(auth,config,input,version){
+export async function saveProfile(auth,config,input,version,existingSession=null){
   return transaction(async session=>{
     let owner=await lockOwner(auth,session)
     const allowed=tracking(owner)
@@ -78,7 +78,7 @@ export async function saveProfile(auth,config,input,version){
     await disableUnsafe(s,session)
     s=await state(owner,session,config)
     return publicProfile(s)
-  })
+  },existingSession)
 }
 export async function getTargets(auth,config,date) {
   if(!tracking(auth.user))throw forbidden()
@@ -89,7 +89,7 @@ export async function getTargets(auth,config,date) {
   const events=await latestEvents(auth.user._id,null,date)
   return {maintenance:events.maintenance?.value??null,calories:events.calories?.value??null,proteinGrams:events.protein?.value??null,goal:events.goal?.value??null,effectiveDates:Object.fromEntries(kinds.map(k=>[k,events[k]?.effectiveDate??null]))}
 }
-export async function acceptMaintenance(auth,config,input) {
+export async function acceptMaintenance(auth,config,input,existingSession=null) {
   return transaction(async session=>{
     const user=await lockOwner(auth,session)
     if(!tracking(user))throw forbidden()
@@ -99,9 +99,9 @@ export async function acceptMaintenance(auth,config,input) {
     const updated=await state(user,session,config)
     await disableUnsafe(updated,session)
     return publicProfile(await state(user,session,config))
-  })
+  },existingSession)
 }
-export async function changeGoal(auth,config,input){
+export async function changeGoal(auth,config,input,existingSession=null){
   return transaction(async session=>{
     const user=await lockOwner(auth,session)
     if(!tracking(user))throw forbidden()
@@ -109,9 +109,9 @@ export async function changeGoal(auth,config,input){
     const s=await state(user,session,config,{cutConfirmed:input.cutSuitabilityConfirmed===true})
     await disableUnsafe(s,session,input.cutSuitabilityConfirmed===true)
     return publicProfile(await state(user,session,config,{cutConfirmed:input.cutSuitabilityConfirmed===true}))
-  })
+  },existingSession)
 }
-export async function saveTargets(auth,config,input){
+export async function saveTargets(auth,config,input,existingSession=null){
   return transaction(async session=>{
     const user=await lockOwner(auth,session)
     if(!tracking(user))throw forbidden()
@@ -124,7 +124,7 @@ export async function saveTargets(auth,config,input){
     if(calorieTarget!==undefined)await append(user,'calories',calorieTarget,calorieTarget===null?'cleared':input.source==='suggested'?'userConfirmed':'manual',session,s.estimate)
     if(proteinTarget!==undefined)await append(user,'protein',proteinTarget,proteinTarget===null?'cleared':input.source==='suggested'?'userConfirmed':'manual',session,s.estimate)
     return publicProfile(await state(user,session,config,{cutConfirmed:confirmed}))
-  })
+  },existingSession)
 }
 
 export async function targetHistory(auth,params){

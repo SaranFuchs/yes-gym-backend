@@ -78,3 +78,13 @@ Paired 0.3.0 implementation commits:
 - Frontend: 50babe0f994dd9995fdb3f5c389f6da814fa87b9
 
 Both implementation commits were made locally on main. Agent push attempts returned exit 128 (Could not resolve host: github.com). Owner push is outstanding.
+
+## Checkpoint 0.3.1 — test-only sample user (28 December 2026)
+
+Owner reported that all 0.3.0 integration tests passed and that both checkpoint commits were pushed; both tracking branches were clean at the start of this checkpoint. This is owner-reported evidence, not a new tool-run transcript.
+
+**Implementation (Phase 5A / GYM-08):** owner-only test fixture create/reset/remove scripts, exact fixed 29-slot Gym 1 with 28 distinct exercise identities, deterministic independent randomized Gym 2 (four days) and Gym 3 (two days) using shared library identities. The original fixture definition is immutable and stored separately in the test DB only. Profile, target confirmation, library and gym setup reuse normal validated services in one transaction. Create is guarded by unique fixture and email constraints, reset uses the opaque fixture/owner identity and operation version, and removal is restricted to that identity; destructive commands require typed confirmation. Credentials are random, hashed in the account, delivered through owner-only ignored local files. No HTTP seed route, actual email, production seed, or special role. Reset revokes old sessions and creates fresh gym/day/slot IDs with the original plan values.
+
+**Evidence:** backend lint/build and 30 unit tests passed. New unit tests independently read the supplied normative Markdown and compare all fixed plan positions, names, equipment conventions, targets and notes, verify randomized plan constraints/independent seeds and refuse mismatched environments. Added three guarded replica-set integration tests for SU-01–15 (normal login, concurrency, all three gyms, profile/setup, draft isolation, repeated creation, correction/reset/removal/collision/cancellation) and SU-16 (service-level guard). Agent attempt at test database initialization returned generic database/configuration availability error, so these integration tests have not run here. Expected total is 10 integration tests upon owner run. Frontend code is unchanged; normal sign-in and gym chooser are reused.
+
+**Outstanding:** Real DB and owner browser checks, progress/PR analytics (phase 7), test URL handover outside localhost (owner configures hosting), device acceptance, remaining features and production gate. No actual owner sample account was created in this execution; use README test commands after integration passes. The initial profile is fictional test data, not personalized fitness or nutrition advice.

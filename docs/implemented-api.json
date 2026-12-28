@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Yes Gym implemented API inventory",
-    "version": "0.3.0",
+    "version": "0.3.1",
     "description": "Partial contract inventory. Schema details remain in docs/spec-v1.1/API_SPECIFICATION.md and src/lib/validation.js. Not a complete release contract."
   },
   "servers": [
@@ -18,6 +18,9 @@
         "responses": {
           "200": {
             "description": "Success JSON envelope"
+          },
+          "202": {
+            "description": "Request received"
           },
           "400": {
             "description": "Invalid input"
@@ -36,9 +39,6 @@
           },
           "503": {
             "description": "Unavailable"
-          },
-          "202": {
-            "description": "Request received"
           }
         },
         "requestBody": {
@@ -192,6 +192,9 @@
           "200": {
             "description": "Success JSON envelope"
           },
+          "202": {
+            "description": "Request received"
+          },
           "400": {
             "description": "Invalid input"
           },
@@ -209,9 +212,6 @@
           },
           "503": {
             "description": "Unavailable"
-          },
-          "202": {
-            "description": "Request received"
           }
         },
         "requestBody": {
@@ -234,6 +234,9 @@
           "200": {
             "description": "Success JSON envelope"
           },
+          "202": {
+            "description": "Request received"
+          },
           "400": {
             "description": "Invalid input"
           },
@@ -251,9 +254,6 @@
           },
           "503": {
             "description": "Unavailable"
-          },
-          "202": {
-            "description": "Request received"
           }
         },
         "requestBody": {
@@ -512,6 +512,9 @@
           "200": {
             "description": "Success JSON envelope"
           },
+          "202": {
+            "description": "Request received"
+          },
           "400": {
             "description": "Invalid input"
           },
@@ -529,9 +532,6 @@
           },
           "503": {
             "description": "Unavailable"
-          },
-          "202": {
-            "description": "Request received"
           }
         },
         "requestBody": {
@@ -912,6 +912,9 @@
           "200": {
             "description": "Success JSON envelope"
           },
+          "201": {
+            "description": "Created"
+          },
           "400": {
             "description": "Validation error"
           },
@@ -932,9 +935,6 @@
           },
           "503": {
             "description": "Unavailable"
-          },
-          "201": {
-            "description": "Created"
           }
         },
         "requestBody": {
@@ -1214,6 +1214,9 @@
           "200": {
             "description": "Success JSON envelope"
           },
+          "201": {
+            "description": "Created"
+          },
           "400": {
             "description": "Validation error"
           },
@@ -1234,9 +1237,6 @@
           },
           "503": {
             "description": "Unavailable"
-          },
-          "201": {
-            "description": "Created"
           }
         },
         "requestBody": {
@@ -1398,6 +1398,9 @@
           "200": {
             "description": "Success JSON envelope"
           },
+          "202": {
+            "description": "Confirmed deletion pending bounded cleanup"
+          },
           "400": {
             "description": "Validation error"
           },
@@ -1418,9 +1421,6 @@
           },
           "503": {
             "description": "Unavailable"
-          },
-          "202": {
-            "description": "Confirmed deletion pending bounded cleanup"
           }
         },
         "requestBody": {
@@ -2377,6 +2377,9 @@
           "200": {
             "description": "Success JSON envelope"
           },
+          "201": {
+            "description": "Created"
+          },
           "400": {
             "description": "Validation error"
           },
@@ -2397,9 +2400,6 @@
           },
           "503": {
             "description": "Unavailable"
-          },
-          "201": {
-            "description": "Created"
           }
         },
         "requestBody": {
@@ -2453,6 +2453,9 @@
           "200": {
             "description": "Success JSON envelope"
           },
+          "201": {
+            "description": "Created"
+          },
           "400": {
             "description": "Validation error"
           },
@@ -2473,9 +2476,6 @@
           },
           "503": {
             "description": "Unavailable"
-          },
-          "201": {
-            "description": "Created"
           }
         },
         "requestBody": {

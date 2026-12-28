@@ -17,6 +17,10 @@ await runOwner(async()=>{
     } else if(marker.environment!==config.APP_ENV||marker.schemaVersion!==1) throw new Error('Wrong database marker.')
     await db.collection('environment').updateOne({_id:'yesgym',environment:config.APP_ENV,schemaVersion:1},{$set:{status:'initializing'}})
     for(const model of models) await model.createIndexes()
+    if(config.APP_ENV==='test'){
+      const {SampleFixture}=await import('./sample/model.js')
+      await SampleFixture.createIndexes()
+    }
     await db.collection('environment').updateOne({_id:'yesgym',environment:config.APP_ENV,schemaVersion:1},{$set:{status:'ready'}})
     console.log('Initialized '+config.MONGODB_DB+' (schema version 1). No users were created.')
   } finally { await mongoose.disconnect() }

@@ -2,7 +2,7 @@
 
 Private, self-managed gym/workout tracker. This repository is the Next.js Node API side of the paired Yes Gym project.
 
-**Implementation milestone 0.3.0 — not a production release.** The owner reported four passing real MongoDB integration tests at 0.2.0. This milestone adds workout drafts, actual records, independent cycle completion, history corrections and resumable gym deletion; three new integration tests require an owner-terminal run. Production remains deliberately blocked. No demo data, trainer roles, or old database migrations exist in this repository.
+**Implementation milestone 0.3.1 — not a production release.** The owner reported seven passing real MongoDB integration tests at 0.3.0. This checkpoint adds the isolated, test-only sample user create/reset/remove workflow, exact Gym 1, and reproducible independent Gym 2 and Gym 3 plans. The three new sample integration tests require an owner-terminal run. Production remains deliberately blocked.
 
 The normative requirements package is copied unmodified at [docs/spec-v1.1/README.md](docs/spec-v1.1/README.md). See [RELEASE_REPORT.md](RELEASE_REPORT.md) for test evidence and unresolved gates.
 
@@ -33,6 +33,41 @@ After changing the schema, rerun npm run test:db:init before the integration sui
 
 `docker compose -f compose.test.yml down` stops the isolated database without deleting its volume. Do not delete the volume unless you intend to remove all synthetic test data.
 
+## Create the sample user (test only)
+
+First start Docker Desktop and run the disposable test setup above. After updating this checkpoint, run:
+
+```bash
+npm run test:db:init && YESGYM_RUN_INTEGRATION=true npm run test:integration
+```
+
+The integration suite uses disposable, randomly named accounts, not the owner's sample. The expected checkpoint total is 10 tests. When the tests pass, create the owner sample account from the backend folder:
+
+```bash
+SAMPLE_USER_EMAIL=sample-user@example.test SAMPLE_TEST_MONGODB_HOST=localhost:27018 \
+node --env-file=.env.integration.local scripts/sample-user.js create --environment test
+```
+
+This uses the test replica set and test database marker. The fixed Gym 1 has 29 slots using 28 distinct library exercises; Gym 2 has four days and Gym 3 has two. All histories start empty except the single initial onboarding weigh-in. The account has no special role, and it consumes no invitation or real email. The command verifies normal login and prints only the login email, URL and path to a private credential handoff file. Read the generated password **locally** from that owner-only file under the ignored `.sample-user-credentials/` directory, save it in your password manager and delete the file when stored. Never paste it into chat or commit it. Re-running create does not change the account or rotate its password.
+
+Start the backend using the test configuration (not a development/production database):
+
+```bash
+node --env-file=.env.integration.local node_modules/next/dist/bin/next dev --hostname localhost
+```
+
+In another terminal, from the sibling frontend folder, run `npm run dev`. Open [http://localhost:5173/login](http://localhost:5173/login), sign in normally with your private sample password and use the Workout tab to select any of the three gyms. If you already changed the sample email through settings, the create command reports the current login.
+
+For other explicitly configured test installations, set `APP_ENV=test`, `MONGODB_DB=yesgym_test`, an explicit test database URI/marker, `SAMPLE_TEST_MONGODB_HOST` matching the URI host (including port if specified), and `SAMPLE_USER_EMAIL` in the ignored owner-local environment. Use the commands:
+
+```bash
+npm run seed:sample-user -- --environment test
+npm run seed:sample-user:reset -- --environment test
+npm run seed:sample-user:remove -- --environment test
+```
+
+For the existing local Docker configuration, use the first direct Node command with `reset` or `remove` in place of `create`. Both require an interactive typed confirmation (`RESET` or `REMOVE`). Reset revokes existing sessions, discards the sample's activity, restores the initial values and its immutable stored plans, and generates a fresh password. Removal deletes only the marked sample account and fixture, keeping opaque deletion ledger evidence for restore reconciliation. Neither command uses email alone as authority. Do not run reset/remove against your handover account except when you intend to lose its changes. Run destructive acceptance tests using disposable fixture identities. No sample command can target development or production.
+
 ## Resume confirmed gym deletions
 
 A confirmed deletion immediately removes the gym from accessible views. Cleanup runs in batches of up to 100 child documents with owner and gym predicates. The pending operation remains visible until the gym is purged. In the existing test-only environment, if a confirmed operation remains pending, run:
@@ -55,4 +90,4 @@ The implemented endpoint inventory is in [docs/implemented-api.json](docs/implem
 
 ## Deployment
 
-Do not deploy this milestone to a real production database or make real invitations. See the complete v1.1 deployment guide for owner decisions. Production, backup/restore, device tests, SMTP verification, sample account, real-DB workout recording/history integration, progress graphs, nutrition/bodyweight logging, and remaining test cases are outstanding.
+Do not deploy this milestone to a real production database or make real invitations. See the complete v1.1 deployment guide for owner decisions. Production, backup/restore, device tests, SMTP verification, owner sample account handover/visual acceptance, sample real-DB integration, progress graphs, nutrition/bodyweight logging, and remaining test cases are outstanding.
